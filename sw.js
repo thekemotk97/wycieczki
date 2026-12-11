@@ -1,7 +1,7 @@
 // Service worker: aplikacja otwiera się bez internetu.
 // Strona i pliki aplikacji: najpierw sieć (żeby szybko dostać nową wersję), przy braku sieci kopia z pamięci.
 // Czcionki i biblioteka do arkuszy: najpierw pamięć. Zapytania do GitHuba i kursów walut zawsze idą do sieci.
-const CACHE = 'wycieczki-v3';
+const CACHE = 'wycieczki-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
