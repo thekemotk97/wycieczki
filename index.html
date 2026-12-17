@@ -400,6 +400,20 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .parsed{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .parsed li{background:var(--field);border-radius:10px;padding:10px 12px}
 
+/* to-book list */
+.tb-card{margin-bottom:18px;border-left:4px solid var(--sun)}
+.tb-card h3{display:flex;align-items:baseline;gap:8px}
+.tb-row{display:grid;grid-template-columns:28px 1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.tb-row:first-of-type{border-top:0}
+.tb-row .txt{cursor:pointer;min-width:0}
+.tb-row .txt b{display:block}
+.tb-row .txt small{display:block;color:var(--muted);font-size:.82rem}
+.tb-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:560px){.tb-row{grid-template-columns:28px 1fr}.tb-row .acts{grid-column:2;justify-content:flex-start}}
+.form[data-kind=tobook] .no-opt,.form[data-kind=tobook] .no-tb{display:none}
+.form:not([data-kind=tobook]) .only-tb{display:none}
+.inline-paste summary{cursor:pointer;font-weight:600;color:var(--sea-ink);font-size:.9rem}
+
 /* settings */
 .settings{display:grid;gap:14px;max-width:760px}
 .settings h1{font-size:2.2rem;margin-bottom:6px}
@@ -531,6 +545,8 @@ const currentTrip = () => { const r = route(); return r[0] === 't' ? getTrip(r[1
 const personName = (t, id) => (t.people || []).find(p => p.id === id)?.name || '';
 const weightOf = p => { const n = parseFloat(p?.weight); return isNaN(n) ? 1 : n; };
 const isOpt = it => it.kind === 'option';
+const isTB = it => it.kind === 'tobook';
+const isCost = it => !it.kind || it.kind === 'cost';
 function templates() { if (!DB.templates) DB.templates = SEED_TPL.map(x => ({...x, u:1})); return DB.templates; }
 const tplCur = (tpl, t) => tpl.currency === 'TRIP' ? (t?.currency || 'EUR') : (tpl.currency || 'PLN');
 function tplDesc(tpl, t) {
@@ -600,7 +616,7 @@ function itemRate(it) {
   return rateOf(c) ?? (+it.rate || null);
 }
 function paidOrig(t, it) {
-  if (isOpt(it)) return 0;
+  if (!isCost(it)) return 0;
   const a = itemTotal(t, it);
   if (it.status === 'paid') return a;
   if (it.status === 'deposit') return Math.min(+it.paidAmount || 0, a);
@@ -620,7 +636,7 @@ function calc(t) {
   const today = localDate();
   const s = {total:0, paid:0, rest:0, missing:0, byCat:{}, byCatEst:{}, onsite:{}, onsitePln:0, due:[], cancel:[], opt:0, groups:0, unchosen:0};
   for (const it of t.items || []) {
-    if (isOpt(it)) continue;
+    if (!isCost(it)) continue;
     const r = itemRate(it), a = itemTotal(t, it);
     if (it.freeCancel && it.freeCancel >= today) s.cancel.push(it);
     if (r == null) { if (a) s.missing++; continue; }
@@ -641,7 +657,15 @@ function calc(t) {
     s.opt += v;
     const c = ch.category || 'other'; s.byCatEst[c] = (s.byCatEst[c] || 0) + v;
   }
-  s.est = s.total + s.opt;
+  s.tb = 0; s.tbEst = 0; s.tbUnknown = 0;
+  for (const it of t.items || []) {
+    if (!isTB(it)) continue;
+    s.tb++;
+    const v = +it.amount ? pln(t, it) : null;
+    if (v == null) { s.tbUnknown++; continue; }
+    s.tbEst += v; const c = it.category || 'other'; s.byCatEst[c] = (s.byCatEst[c] || 0) + v;
+  }
+  s.est = s.total + s.opt + s.tbEst;
   s.due.sort((a, b) => (a.it.due || '9999').localeCompare(b.it.due || '9999'));
   s.cancel.sort((a, b) => a.freeCancel.localeCompare(b.freeCancel));
   s.people = persons(t);
@@ -667,7 +691,7 @@ function splitData(t) {
   const B = {}; ppl.forEach(p => B[p.id] = {paid:0, share:0, sent:0, recv:0});
   let unassigned = 0;
   for (const it of t.items || []) {
-    if (isOpt(it)) continue;
+    if (!isCost(it)) continue;
     const r = itemRate(it), po = paidOrig(t, it);
     if (!po || r == null) continue;
     const v = po * r;
@@ -775,7 +799,7 @@ function shareData(t) {
   const o = {...SHARE_DEFAULTS, ...(t.share?.opts || {})};
   const d = {v:1, name:t.name, emoji:t.emoji, destination:t.destination, start:t.start, end:t.end, people:(t.people || []).map(p => p.name)};
   if (o.plan) d.days = (t.days || []).filter(x => x.title || (x.entries || []).length).map(x => ({date:x.date, title:x.title || '', entries:[...(x.entries || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99')).map(e => ({time:e.time || '', text:e.text, lat:e.lat, lon:e.lon}))}));
-  if (o.bookings) d.bookings = (t.items || []).filter(i => !isOpt(i) && i.date && ['flights','stay','transport','attractions'].includes(i.category))
+  if (o.bookings) d.bookings = (t.items || []).filter(i => isCost(i) && i.date && ['flights','stay','transport','attractions'].includes(i.category))
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
     .map(i => ({title:i.title, category:i.category, provider:i.provider || '', date:i.date, time:i.time || '', endDate:i.endDate || '', endTime:i.endTime || '', address:o.addresses ? (i.address || '') : ''}));
   if (o.notes && t.notes) d.notes = t.notes;
@@ -1048,9 +1072,13 @@ function agenda() {
   const today = localDate(), until = addDays(today, 14), out = [];
   for (const t of DB.trips) {
     if (t.end && t.end < today) continue;
+    for (const it of (t.items || []).filter(isTB)) {
+      if (it.bookBy && it.bookBy <= until) out.push({d:it.bookBy, ico:'🎫', txt:'Zarezerwować: ' + it.title, t, tab:'koszty'});
+      else if (!it.bookBy && t.start && t.start <= addDays(today, 21)) out.push({d:t.start, ico:'🎫', txt:'Zarezerwować przed wyjazdem: ' + it.title, t, tab:'koszty'});
+    }
     for (const x of t.todos || []) if (!x.done && x.due && x.due <= until) out.push({d:x.due, ico:'☑️', txt:x.text + (x.time ? ', ' + x.time : ''), t, tab:'zadania'});
     for (const it of t.items || []) {
-      if (isOpt(it)) continue;
+      if (!isCost(it)) continue;
       if ((it.status === 'todo' || it.status === 'deposit') && it.due && it.due <= until) out.push({d:it.due, ico:'💳', txt:`Zapłacić: ${it.title} (${fmt(itemTotal(t, it) - paidOrig(t, it), it.currency || 'PLN')})`, t, tab:'podsumowanie'});
       if (it.freeCancel && it.freeCancel >= today && it.freeCancel <= until) out.push({d:it.freeCancel, ico:'⏳', txt:`Ostatni dzień bezpłatnej anulacji: ${it.title}`, t, tab:'info'});
       if (it.category === 'flights' && it.date && it.date >= today && it.date <= until) out.push({d:it.date, ico:'✈️', txt:`${it.title}${it.time ? ', ' + it.time : ''}`, t, tab:'info'});
@@ -1072,7 +1100,7 @@ function tripCard(t) {
   return `<a class="ticket" href="#/t/${t.id}/${isOngoing(t) ? 'dzis' : st === 'idea' ? 'opcje' : 'koszty'}">
     <div class="ticket-main"><span class="emoji" aria-hidden="true">${esc(t.emoji || '🧳')}</span>
       <div><div class="t-name">${esc(t.name || 'Bez nazwy')}</div><div class="t-meta">${esc([t.destination, dateRange(t)].filter(Boolean).join(', ') || 'Bez dat')}</div><span class="stage stage-${st}">${STAGES[st]}</span></div></div>
-    <div class="ticket-stub"><div class="stub-total">${s.opt ? '≈ ' : ''}${fmt0(s.est)}</div><div class="bar" title="Zapłacone ${Math.round(pct)}%"><i style="width:${pct}%"></i></div><div class="stub-note">${esc(countdown(t))}</div></div>
+    <div class="ticket-stub"><div class="stub-total">${s.opt || s.tbEst ? '≈ ' : ''}${fmt0(s.est)}</div><div class="bar" title="Zapłacone ${Math.round(pct)}%"><i style="width:${pct}%"></i></div><div class="stub-note">${esc(countdown(t))}</div></div>
   </a>`;
 }
 
@@ -1086,7 +1114,7 @@ function tabToday(t) {
   const idx = dates.indexOf(D), today = localDate();
   const day = (t.days || []).find(d => d.date === D);
   const entries = [...(day?.entries || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-  const items = (t.items || []).filter(i => !isOpt(i));
+  const items = (t.items || []).filter(isCost);
   const atTime = i => i.date === D ? (i.time || '') : (i.endTime || '');
   const books = items.filter(i => i.date === D || i.endDate === D).sort((a, b) => (atTime(a) || '99').localeCompare(atTime(b) || '99'));
   const stay = items.find(i => i.category === 'stay' && i.date && i.date <= D && (i.endDate ? D < i.endDate : i.date === D))
@@ -1138,6 +1166,7 @@ function tabToday(t) {
       <p class="small-note" style="margin-top:8px">${rateOf(cur) ? `1 ${cur} = ${rateOf(cur).toFixed(4)} zł (${RATES[cur].src})` : 'Brak zapisanego kursu – połącz się z internetem.'}</p>
     </section>` : ''}
     <section class="card"><h3>Dokumenty</h3>${docsBlock(t.id, '')}<p class="small-note" style="margin-top:8px">Dokumenty do rezerwacji są też przy noclegu i rezerwacjach powyżej.</p></section>
+    ${(t.items || []).filter(isTB).length ? `<section class="card tb-card"><h3>🎫 Wciąż do zarezerwowania</h3><ul class="list">${(t.items || []).filter(isTB).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).map(i => `<li><span>${esc(i.title)}${i.date ? `<br><small class="muted">na ${esc(fmtDate(i.date, {weekday:'short', day:'numeric', month:'short'}))}</small>` : ''}</span><span class="actions">${safeUrl(i.link) ? `<a class="btn small" href="${esc(i.link)}" target="_blank" rel="noopener">Strona</a>` : ''}<button class="btn small" data-act="book-tb" data-id="${i.id}">Zarezerwowane</button></span></li>`).join('')}</ul></section>` : ''}
     ${tomorrow.length ? `<section class="card"><h3>${D === today ? 'Jutro' : 'Następnego dnia'}</h3><ul class="list">${tomorrow.map(x => `<li><span>${x}</span></li>`).join('')}</ul></section>` : ''}
   </div>`;
 }
@@ -1164,20 +1193,20 @@ function viewTrip(t, tab) {
       </div>
     </div>
     <div class="pass-right">
-      <div><div class="pr-label">${s.opt ? 'Szacunek z wybranymi opcjami' : 'Razem'}</div><div class="pr-total">${s.opt ? '≈ ' : ''}${fmt0(s.est)}</div>
-      ${s.opt ? `<div class="pr-note">pewne ${fmt0(s.total)} + opcje ${fmt0(s.opt)}</div>` : ''}</div>
+      <div><div class="pr-label">${s.opt || s.tbEst ? 'Szacunek' : 'Razem'}</div><div class="pr-total">${s.opt || s.tbEst ? '≈ ' : ''}${fmt0(s.est)}</div>
+      ${s.opt || s.tbEst ? `<div class="pr-note">pewne ${fmt0(s.total)}${s.opt ? ' + opcje ' + fmt0(s.opt) : ''}${s.tbEst ? ' + do zarezerwowania ' + fmt0(s.tbEst) : ''}</div>` : ''}${s.tbUnknown ? `<div class="pr-note">${s.tbUnknown} ${plural(s.tbUnknown, 'rzecz', 'rzeczy', 'rzeczy')} bez znanej ceny</div>` : ''}</div>
       <div class="bar light" title="Zapłacone ${Math.round(pct)}% pewnych kosztów"><i style="width:${pct}%"></i></div>
       <div class="pr-split"><span>Zapłacone<b>${fmt0(s.paid)}</b></span><span style="text-align:right">Zostało<b>${fmt0(s.rest)}</b></span></div>
       <div class="barcode" aria-hidden="true"></div>
     </div>
   </section>
-  <nav class="tabs">${(isOngoing(t) || tab === 'dzis' ? [['dzis', 'Dziś'], ...TABS] : TABS).map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === tab ? 'on' : ''}">${l}${k === 'opcje' && s.groups ? `<small>${s.groups}</small>` : ''}${k === 'zadania' && (t.todos || []).some(x => !x.done) ? `<small>${t.todos.filter(x => !x.done).length}</small>` : ''}</a>`).join('')}</nav>
+  <nav class="tabs">${(isOngoing(t) || tab === 'dzis' ? [['dzis', 'Dziś'], ...TABS] : TABS).map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === tab ? 'on' : ''}">${l}${k === 'opcje' && s.groups ? `<small>${s.groups}</small>` : ''}${k === 'koszty' && s.tb ? `<small title="do zarezerwowania">🎫${s.tb}</small>` : ''}${k === 'zadania' && (t.todos || []).some(x => !x.done) ? `<small>${t.todos.filter(x => !x.done).length}</small>` : ''}</a>`).join('')}</nav>
   <div class="tab-body">${body(t, s)}</div>`;
 }
 
 function tabCosts(t, s) {
   const f = UI.filter;
-  const all = (t.items || []).filter(it => !isOpt(it));
+  const all = (t.items || []).filter(isCost);
   const items = all.filter(it => f === 'all' || it.status === f);
   const chips = [['all','Wszystkie'],['todo','Do zapłaty'],['deposit','Zaliczki'],['onsite','Na miejscu'],['paid','Opłacone']];
   let groups = '';
@@ -1196,9 +1225,31 @@ function tabCosts(t, s) {
       <div class="chips" role="group" aria-label="Filtr statusu">${chips.map(([k, l]) => `<button class="chip${k === f ? ' on' : ''}" data-act="filter" data-v="${k}" aria-pressed="${k === f}">${l}</button>`).join('')}</div>
       <div class="actions"><button class="btn" data-act="quick-exp">Szybki wydatek</button><button class="btn" data-act="tpl-pick">Z szablonu</button><button class="btn" data-act="paste" data-kind="cost">Wklej potwierdzenie</button><button class="btn primary" data-act="new-item">Dodaj koszt</button></div>
     </div>
+    ${toBookCard(t)}
     ${s.groups ? `<p class="note info">Masz ${s.groups} ${plural(s.groups, 'grupę', 'grupy', 'grup')} opcji do wyboru, razem ≈ ${fmt0(s.opt)} w szacunku. <a href="#/t/${t.id}/opcje">Zobacz opcje</a></p>` : ''}
     ${s.missing ? `<p class="note warn">Brakuje kursu waluty dla ${s.missing} poz. Sprawdź połączenie z internetem i odśwież kursy w Podsumowaniu.</p>` : ''}
     ${groups || empty}`;
+}
+function toBookCard(t) {
+  const list = (t.items || []).filter(isTB).sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999') || (a.date || '9999').localeCompare(b.date || '9999'));
+  return `<section class="card tb-card">
+    <h3>🎫 Do zarezerwowania ${list.length ? `<small class="muted">${list.length}</small>` : ''}</h3>
+    ${list.length ? '' : '<p class="small-note" style="margin-bottom:8px">Rzeczy, którymi trzeba się jeszcze zająć, np. bilety do Sagrada Família. Cena i szczegóły mogą być na razie nieznane.</p>'}
+    ${list.map(it => {
+      const v = +it.amount ? pln(t, it) : null, di = it.bookBy ? dueInfo(it.bookBy) : null, link = safeUrl(it.link);
+      const sub = [v != null ? '≈ ' + fmt0(v) : 'cena nieznana', it.date ? 'na ' + fmtDate(it.date, {weekday:'short', day:'numeric', month:'short'}) : '', personName(t, it.who) ? 'zajmuje się ' + personName(t, it.who) : '', it.note].filter(Boolean);
+      return `<div class="tb-row"><span aria-hidden="true">${catOf(it.category).ico}</span>
+        <span class="txt" data-act="edit-item" data-id="${it.id}"><b>${esc(it.title)}</b><small>${esc(sub.join(', '))}</small></span>
+        <span class="acts">${di ? `<span class="due ${di.cls}">zarezerwować ${di.cls === 'late' ? '– ' + esc(di.txt) : esc(di.txt === 'dziś' || di.txt === 'jutro' ? di.txt : 'do ' + fmtDate(it.bookBy))}</span>` : ''}${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Strona</a>` : ''}<button class="btn small primary" data-act="book-tb" data-id="${it.id}">Zarezerwowane</button></span>
+      </div>`;
+    }).join('')}
+    <form class="add-line" data-form="add-tb" id="tb-add" style="margin-top:10px;flex-wrap:wrap">
+      <input name="text" placeholder="Co trzeba zarezerwować? np. bilety do Sagrada Família" aria-label="Co trzeba zarezerwować" required style="flex:1;min-width:180px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:.8rem">do<input type="date" name="bookBy" aria-label="Zarezerwować do" style="width:auto"></label>
+      <button class="btn small">Dodaj</button>
+      <button type="button" class="btn small ghost" data-act="new-tb">Więcej szczegółów</button>
+    </form>
+  </section>`;
 }
 function itemRow(t, it) {
   const cur = it.currency || 'PLN', v = pln(t, it), payer = personName(t, it.paidBy);
@@ -1227,6 +1278,7 @@ function tabOptions(t, s) {
   const strip = `<div class="est-strip">
     <div><span>Pewne koszty</span><b>${fmt0(s.total)}</b></div>
     <div><span>+ wybrane opcje</span><b>${fmt0(s.opt)}</b></div>
+    ${s.tb ? `<div><span>+ do zarezerwowania</span><b>${fmt0(s.tbEst)}${s.tbUnknown ? ' + ?' : ''}</b></div>` : ''}
     <div class="eq"><span>= szacunek</span><b>${fmt0(s.est)}</b></div>
     <div><span>na osobę</span><b>${fmt0(s.est / s.people)}</b></div>
   </div>`;
@@ -1269,7 +1321,7 @@ function tabSummary(t, s) {
   return `<div class="sum-grid">
     <section class="card wide">
       <dl class="stats">
-        <div><dt>${s.opt ? 'Szacunek' : 'Razem'}</dt><dd>${fmt(s.est)}</dd>${s.opt ? `<small>w tym opcje ${fmt0(s.opt)}</small>` : ''}</div>
+        <div><dt>${s.opt || s.tbEst ? 'Szacunek' : 'Razem'}</dt><dd>${fmt(s.est)}</dd>${s.opt ? `<small>w tym opcje ${fmt0(s.opt)}</small>` : ''}${s.tb ? `<small style="display:block">do zarezerwowania ${fmt0(s.tbEst)}${s.tbUnknown ? `, ${s.tbUnknown} bez ceny` : ''}</small>` : ''}</div>
         <div><dt>Zapłacone</dt><dd>${fmt(s.paid)}</dd></div>
         <div><dt>Zostało do zapłaty</dt><dd>${fmt(s.rest)}</dd>${s.opt ? '<small>bez opcji</small>' : ''}</div>
         <div><dt>Na osobę</dt><dd>${fmt(s.perPerson)}</dd><small>${s.people} os.</small></div>
@@ -1318,12 +1370,13 @@ function datesOf(t) {
 }
 function dayCard(t, date, idx) {
   const day = (t.days || []).find(d => d.date === date);
-  const items = (t.items || []).filter(i => !isOpt(i) && (i.date === date || i.endDate === date));
+  const items = (t.items || []).filter(i => isCost(i) && (i.date === date || i.endDate === date));
   const entries = [...(day?.entries || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   return `<article class="day">
     <div class="day-no">${idx != null ? idx + 1 : '·'}<small>${idx != null ? 'dzień' : ''}</small></div>
     <h3>${esc(fmtDate(date, {weekday:'long', day:'numeric', month:'long'}))}</h3>
     <input class="day-title" data-change="day-title" data-date="${date}" value="${esc(day?.title || '')}" placeholder="Tytuł dnia, np. przejazd do Andory" aria-label="Tytuł dnia">
+    ${(t.items || []).filter(i => isTB(i) && i.date === date).map(i => `<p class="note warn" style="margin:6px 0 0;padding:6px 10px">🎫 Jeszcze niezarezerwowane: <b>${esc(i.title)}</b> <button type="button" class="btn small ghost" data-act="edit-item" data-id="${i.id}">Szczegóły</button></p>`).join('')}
     ${items.length ? `<div class="day-chips">${items.map(it => { const c = catOf(it.category); const isEnd = it.endDate === date && it.date !== date; return `<button class="chip" data-act="edit-item" data-id="${it.id}">${c.ico} ${esc(isEnd ? c.to + ': ' : (it.endDate && it.endDate !== it.date ? c.from + ': ' : ''))}${esc(it.title)}${!isEnd && it.time ? ' ' + esc(it.time) : ''}${isEnd && it.endTime ? ' ' + esc(it.endTime) : ''}</button>`; }).join('')}</div>` : ''}
     <div>
       ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e)}<button class="icon-btn" data-act="del-entry" data-date="${date}" data-id="${e.id}" aria-label="Usuń punkt">✕</button></li>`).join('')}</ul>` : ''}
@@ -1346,7 +1399,7 @@ function tabPlan(t) {
 }
 
 function tabInfo(t) {
-  const items = (t.items || []).filter(it => !isOpt(it) && (it.bookingRef || it.address || it.date || it.link || it.bookedVia || it.provider || docsFor(t.id, it.id).length))
+  const items = (t.items || []).filter(it => isCost(it) && (it.bookingRef || it.address || it.date || it.link || it.bookedVia || it.provider || docsFor(t.id, it.id).length))
     .sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')));
   const when = (d, tm) => d ? fmtDate(d, {weekday:'short', day:'numeric', month:'long'}) + (tm ? ', ' + tm : '') : (tm || '');
   const cards = items.map(it => {
@@ -1385,7 +1438,7 @@ function dueInfo(d, today = localDate()) {
 }
 function todoSuggestions(t) {
   const out = [], s = t.start;
-  (t.items || []).filter(i => !isOpt(i) && i.category === 'flights' && i.date).forEach(f => out.push({text:`Odprawa online: ${f.title}`, due:addDays(f.date, -1), time:f.time || ''}));
+  (t.items || []).filter(i => isCost(i) && i.category === 'flights' && i.date).forEach(f => out.push({text:`Odprawa online: ${f.title}`, due:addDays(f.date, -1), time:f.time || ''}));
   const today = localDate(), clamp = d => d && d < today ? today : d;
   const rel = (n, text) => out.push({text, due:s ? clamp(addDays(s, -n)) : '', time:''});
   rel(30, 'Sprawdzić ważność dowodów i paszportów');
@@ -1451,7 +1504,7 @@ function tabCheck(t) {
       ${items.map(c => `<div class="check-item${c.done ? ' done' : ''}"><label><input type="checkbox" data-change="check" data-id="${c.id}"${c.done ? ' checked' : ''}><span>${esc(c.text)}</span></label>${ppl.length ? `<button class="who-tag${c.who ? ' set' : ''}" data-act="check-who" data-id="${c.id}" title="Kliknij, żeby zmienić osobę">${esc(personName(t, c.who) || 'wspólne')}</button>` : ''}<button class="icon-btn" data-act="del-check" data-id="${c.id}" aria-label="Usuń">✕</button></div>`).join('')}
     </section>`;
   }).join('');
-  const bagFlights = (t.items || []).filter(i => i.category === 'flights' && (i.bag || i.bagNote) && (!isOpt(i) || i.chosen));
+  const bagFlights = (t.items || []).filter(i => i.category === 'flights' && (i.bag || i.bagNote) && (isCost(i) || i.chosen));
   const bagNote = bagFlights.length ? `<p class="note info bag-note"><span aria-hidden="true">🧳</span><span>${bagFlights.map(i => `<b>${esc(i.title)}</b>: ${esc([BAGS[i.bag], i.bagNote].filter(Boolean).join(', '))}`).join('<br>')}${bagFlights.some(i => i.bag === 'personal' && !+i.bagFee) ? '<br>Pakujcie się w plecaki lub torby mieszczące się pod fotelem.' : ''}</span></p>` : '';
   return `
     ${bagNote}
@@ -1746,15 +1799,15 @@ function saveTrip(f) {
 function itemForm(t, it, pre = {}) {
   const isNew = !it;
   const src = it || {category:pre.cat || 'other', currency:t.currency || 'PLN', status:'todo', splitAmong:[], unit:'total', kind:pre.kind || 'cost', group:pre.group || '', ...(pre.data || {})};
-  const kind = src.kind === 'option' ? 'option' : 'cost';
+  const kind = src.kind === 'option' ? 'option' : src.kind === 'tobook' ? 'tobook' : 'cost';
   const ppl = t.people || [];
   const split = src.splitAmong || [];
   const link = safeUrl(src.link);
   const cat = catOf(src.category);
   const groupNames = optGroups(t).map(g => g.name);
-  const title = kind === 'option' ? (isNew ? 'Nowa opcja' : 'Edytuj opcję') : (isNew ? 'Nowy koszt' : 'Edytuj koszt');
+  const title = kind === 'option' ? (isNew ? 'Nowa opcja' : 'Edytuj opcję') : kind === 'tobook' ? (isNew ? 'Do zarezerwowania' : 'Edytuj: do zarezerwowania') : (isNew ? 'Nowy koszt' : 'Edytuj koszt');
   openDlg(`<form method="dialog" class="form" id="f-item" data-kind="${kind}">
-    ${pre.parsed ? '<p class="note info" style="margin:0">Dane rozpoznane z wklejonego tekstu. Sprawdź je przed zapisaniem.</p>' : ''}
+    ${pre.parsed ? '<p class="note info" style="margin:0">Dane rozpoznane z wklejonego tekstu. Sprawdź je przed zapisaniem.</p>' : ''}${pre.note ? `<p class="note info" style="margin:0">${esc(pre.note)}</p>` : ''}
     <div class="dlg-head"><h2>${title}</h2>${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${kind === 'option' ? 'Oferta' : 'Rezerwacja'}</a>` : ''}<button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <div class="grid2">
       <label>Kategoria<select name="category">${opts(CATS.map(c => [c.id, c.ico + ' ' + c.name]), src.category)}</select></label>
@@ -1763,7 +1816,7 @@ function itemForm(t, it, pre = {}) {
     </div>
     <label>Co<input name="title" value="${esc(src.title || '')}" placeholder="${kind === 'option' ? 'np. Wizz Air, wylot rano' : 'np. Nocleg Andora'}" required ${isNew ? 'autofocus' : ''}></label>
     <div class="grid2">
-      <label>Kwota<input name="amount" inputmode="decimal" value="${esc(numStr(src.amount))}" placeholder="0,00"></label>
+      <label>${kind === 'tobook' ? 'Szacowany koszt (jeśli znasz)' : 'Kwota'}<input name="amount" inputmode="decimal" value="${esc(numStr(src.amount))}" placeholder="${kind === 'tobook' ? 'np. 26' : '0,00'}"></label>
       <label>Waluta<select name="currency">${curOpts(src.currency || 'PLN')}</select></label>
     </div>
     <label>Kwota jest liczona<select name="unit">${opts(Object.entries(UNITS).map(([k, u]) => [k, u.l]), src.unit || 'total')}</select></label>
@@ -1774,12 +1827,20 @@ function itemForm(t, it, pre = {}) {
     </div>
     <label class="show-due no-opt">Termin płatności<input type="date" name="due" value="${esc(src.due || '')}"></label>
 
-    <fieldset><legend>${kind === 'option' ? 'Szczegóły oferty' : 'Rezerwacja'}</legend>
-      <div class="grid2">
+    <div class="grid2 only-tb">
+      <label>Zarezerwować do<input type="date" name="bookBy" value="${esc(src.bookBy || '')}"></label>
+      ${ppl.length ? `<label>Kto się tym zajmie<select name="who">${opts([['', 'Ktokolwiek'], ...ppl.map(p => [p.id, p.name])], src.who || '')}</select></label>` : '<span></span>'}
+    </div>
+    ${kind === 'cost' ? `<details class="inline-paste"${pre.openPaste ? ' open' : ''}><summary>Wypełnij z wklejonego maila z potwierdzeniem</summary>
+      <textarea id="inline-paste-text" class="paste-area" style="min-height:110px;margin-top:8px" placeholder="Wklej treść maila…"></textarea>
+      <div class="actions" style="margin-top:6px"><button type="button" class="btn small" data-act="inline-parse">Uzupełnij pola</button><span class="small-note">Tekst analizuję tylko na tym urządzeniu.</span></div>
+    </details>` : ''}
+    <fieldset><legend>${kind === 'option' ? 'Szczegóły oferty' : kind === 'tobook' ? 'Szczegóły' : 'Rezerwacja'}</legend>
+      <div class="grid2 no-tb">
         <label>Nazwa (hotel, linia, firma)<input name="provider" value="${esc(src.provider || '')}" placeholder="np. YOMO Centric"></label>
         <label>${kind === 'option' ? 'Gdzie znaleziona' : 'Zarezerwowano przez'}<input name="bookedVia" list="via-list" value="${esc(src.bookedVia || '')}" placeholder="np. Booking.com"></label>
       </div>
-      <label>Link ${kind === 'option' ? 'do oferty' : 'do rezerwacji'}<input name="link" type="url" value="${esc(src.link || '')}" placeholder="https://…"></label>
+      <label>Link ${kind === 'option' ? 'do oferty' : kind === 'tobook' ? 'do strony z biletami / rezerwacją' : 'do rezerwacji'}<input name="link" type="url" value="${esc(src.link || '')}" placeholder="https://…"></label>
       <div class="grid2 no-opt">
         <label>Numer rezerwacji<input name="bookingRef" value="${esc(src.bookingRef || '')}" autocomplete="off"></label>
         <label>Bezpłatna anulacja do<input type="date" name="freeCancel" value="${esc(src.freeCancel || '')}"></label>
@@ -1794,8 +1855,8 @@ function itemForm(t, it, pre = {}) {
         <p class="small-note bag-hint"></p>
       </div>
       <div class="grid2">
-        <label><span class="lbl-from">${cat.from}</span><span class="grid-dt"><input type="date" name="date" value="${esc(src.date || '')}" aria-label="Data"><input type="time" name="time" value="${esc(src.time || '')}" aria-label="Godzina"></span></label>
-        <label><span class="lbl-to">${cat.to}</span><span class="grid-dt"><input type="date" name="endDate" value="${esc(src.endDate || '')}" aria-label="Data"><input type="time" name="endTime" value="${esc(src.endTime || '')}" aria-label="Godzina"></span></label>
+        <label><span class="lbl-from">${kind === 'tobook' ? 'Planowany dzień i godzina' : cat.from}</span><span class="grid-dt"><input type="date" name="date" value="${esc(src.date || '')}" aria-label="Data"><input type="time" name="time" value="${esc(src.time || '')}" aria-label="Godzina"></span></label>
+        <label class="no-tb"><span class="lbl-to">${cat.to}</span><span class="grid-dt"><input type="date" name="endDate" value="${esc(src.endDate || '')}" aria-label="Data"><input type="time" name="endTime" value="${esc(src.endTime || '')}" aria-label="Godzina"></span></label>
       </div>
     </fieldset>
 
@@ -1818,7 +1879,7 @@ function itemForm(t, it, pre = {}) {
       <div><div class="small-note" style="margin-bottom:6px">Dzielone na</div><div class="checks">${ppl.map(p => `<label class="check"><input type="checkbox" name="split" value="${p.id}"${!split.length || split.includes(p.id) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></div>
     </fieldset>` : ''}
     <label>Notatka<textarea name="note" rows="2">${esc(src.note || '')}</textarea></label>
-    <div class="dlg-foot">${isNew ? '' : '<button type="button" class="btn danger ghost" data-act="del-item">Usuń</button>'}${!isNew && kind === 'option' ? '<button type="button" class="btn" data-act="book-opt-form">Zarezerwowane</button>' : ''}<button type="button" class="btn ghost" data-act="item-to-tpl">Zapisz jako szablon</button><span class="grow"></span><button type="button" class="btn ghost" data-act="close-dlg">Anuluj</button><button class="btn primary">Zapisz</button></div>
+    <div class="dlg-foot">${isNew ? '' : '<button type="button" class="btn danger ghost" data-act="del-item">Usuń</button>'}${!isNew && kind === 'option' ? '<button type="button" class="btn" data-act="book-opt-form">Zarezerwowane</button>' : ''}${!isNew && kind === 'tobook' ? '<button type="button" class="btn" data-act="book-tb-form">Zarezerwowane</button>' : ''}<button type="button" class="btn ghost" data-act="item-to-tpl">Zapisz jako szablon</button><span class="grow"></span><button type="button" class="btn ghost" data-act="close-dlg">Anuluj</button><button class="btn primary">Zapisz</button></div>
   </form>`, d => {
     const f = d.querySelector('form');
     f.dataset.trip = t.id; f.dataset.item = it ? it.id : '';
@@ -1838,7 +1899,7 @@ function updateItemForm(f) {
   f.dataset.cat = f.category.value;
   const hint = f.querySelector('.bag-hint');
   if (hint) hint.textContent = f.bag.value === 'personal' && !parseNum(f.bagFee.value) ? 'Większa torba albo walizka? Wpisz dopłatę, a doliczę ją do ceny lotu i do szacunku.' : (parseNum(f.bagFee.value) ? 'Dopłata jest wliczona w cenę tej pozycji.' : '');
-  f.querySelector('.lbl-from').textContent = c.from; f.querySelector('.lbl-to').textContent = c.to;
+  f.querySelector('.lbl-from').textContent = f.dataset.kind === 'tobook' ? 'Planowany dzień i godzina' : c.from; f.querySelector('.lbl-to').textContent = c.to;
   const live = cur === 'PLN' ? null : rateOf(cur);
   f.querySelector('.rate-info').textContent = live ? `Bieżący kurs ${RATES[cur].src}: 1 ${cur} = ${live.toFixed(4)} zł (${fmtDate(RATES[cur].date, {day:'numeric', month:'short'})})` : (cur === 'PLN' ? '' : 'Pobieram kurs…');
   const r = cur === 'PLN' ? 1 : (f.rateLocked.checked && f.dataset.kind !== 'option' ? parseNum(f.rate.value) : live);
@@ -1878,6 +1939,8 @@ function saveItem(f) {
       const e = {d:localDate(), a:it.amount};
       if (last && last.d === e.d) it.prices[it.prices.length - 1] = e; else it.prices.push(e);
     }
+  } else if (kind === 'tobook') {
+    Object.assign(it, {bookBy:fd.get('bookBy') || '', who:fd.get('who') || '', endDate:'', endTime:''});
   } else {
     Object.assign(it, {
       status:fd.get('status'), paidAmount:parseNum(fd.get('paidAmount')), restOnsite:!!fd.get('restOnsite'), due:fd.get('due') || '',
@@ -2213,7 +2276,8 @@ function guessCat(s) {
   if (/^lot|\slot|samolot|wizz|ryanair|lufthansa|airline/.test(s)) return 'flights';
   if (/nocleg|hotel|apartament|airbnb|hostel|booking|kwater/.test(s)) return 'stay';
   if (/jedzen|restaur|obiad|kolac|śniad|zakupy spoż/.test(s)) return 'food';
-  if (/bilet|muzeum|atrakc|wstęp|wycieczk|park|kolej/.test(s)) return 'attractions';
+  if (/bilet|muzeum|atrakc|wstęp|wycieczk|park|kolej|sagrada|katedr|zamek|pałac|galeri|rejs|show|koncert|mecz|stadion|wieża/.test(s)) return 'attractions';
+  if (/restaurac|kolacj|stolik/.test(s)) return 'food';
   if (/ubezp|wiz|paszport/.test(s)) return 'insurance';
   return 'other';
 }
@@ -2290,10 +2354,10 @@ async function exportTrip(t) {
   try {
     await loadXLSX();
     const rows = (t.items || []).map(it => ({
-      'Typ':isOpt(it) ? 'Opcja' + (it.chosen ? ' (wybrana)' : '') : 'Koszt', 'Grupa opcji':it.group || '',
+      'Typ':isOpt(it) ? 'Opcja' + (it.chosen ? ' (wybrana)' : '') : isTB(it) ? 'Do zarezerwowania' : 'Koszt', 'Grupa opcji':it.group || '',
       'Kategoria':catOf(it.category).name, 'Co':it.title, 'Nazwa':it.provider, 'Zarezerwowano przez':it.bookedVia || '', 'Nr rezerwacji':it.bookingRef || '',
       'Kwota':+it.amount || 0, 'Liczona':unitOf(it).l, 'Kwota łącznie':itemTotal(t, it), 'Waluta':it.currency || 'PLN',
-      'Kurs':itemRate(it), 'Kwota w zł':pln(t, it) != null ? Math.round(pln(t, it) * 100) / 100 : null, 'Status':isOpt(it) ? '' : STATUS[it.status],
+      'Kurs':itemRate(it), 'Kwota w zł':pln(t, it) != null ? Math.round(pln(t, it) * 100) / 100 : null, 'Status':isCost(it) ? STATUS[it.status] : '',
       'Wpłacono (waluta)':paidOrig(t, it), 'Termin płatności':it.due || '', 'Bezpłatna anulacja do':it.freeCancel || '',
       'Od':[it.date, it.time].filter(Boolean).join(' '), 'Do':[it.endDate, it.endTime].filter(Boolean).join(' '), 'Adres':it.address || '',
       'Kto zapłacił':personName(t, it.paidBy), 'Link':it.link || '', 'Notatka':it.note || ''
@@ -2329,7 +2393,7 @@ function buildIcs(t) {
   };
   if (t.start) add(t.id, `${t.emoji || ''} ${t.name}`.trim(), {allDay:true, d:t.start, d2:t.end || t.start, desc:t.notes || ''});
   for (const it of t.items || []) {
-    if (isOpt(it)) continue;
+    if (!isCost(it)) continue;
     const c = catOf(it.category);
     const desc = [it.provider, it.bookedVia ? 'Zarezerwowano przez: ' + it.bookedVia : '', it.bookingRef ? 'Nr rezerwacji: ' + it.bookingRef : '', it.address ? 'Adres: ' + it.address : '', it.link, it.note].filter(Boolean).join('\n');
     const url = safeUrl(it.link);
@@ -2351,6 +2415,7 @@ function buildIcs(t) {
     if (it.due && (it.status === 'todo' || it.status === 'deposit')) add(it.id + '-due', `💳 Zapłać: ${it.title} (${fmt(itemTotal(t, it) - paidOrig(t, it), it.currency || 'PLN')})`, {allDay:true, d:it.due, desc, url, alarm:true});
     if (it.freeCancel) add(it.id + '-cancel', `⏳ Ostatni dzień bezpłatnej anulacji: ${it.title}`, {allDay:true, d:it.freeCancel, desc, url, alarm:true});
   }
+  for (const it of (t.items || []).filter(isTB)) if (it.bookBy) add(it.id + '-book', '🎫 Zarezerwować: ' + it.title, {allDay:true, d:it.bookBy, url:safeUrl(it.link), desc:it.note || '', alarm:true});
   for (const x of t.todos || []) {
     if (x.done || !x.due) continue;
     if (x.time) { const [d2, t2] = addMinutes(x.due, x.time, 30); add(x.id, '☑️ ' + x.text, {d:x.due, t:x.time, d2, t2, alarm:true}); }
@@ -2422,7 +2487,7 @@ document.addEventListener('click', async e => {
     case 'book-opt-form': { const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const it = tr.items.find(i => i.id === f.dataset.item); if (it) bookOption(tr, it); break; }
     case 'del-item': {
       const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const id = f.dataset.item;
-      if (await ask(f.dataset.kind === 'option' ? 'Usunąć tę opcję?' : 'Usunąć ten koszt?' + (docsFor(tr.id, id).length ? ' Zapisane przy nim pliki też znikną z telefonu.' : ''))) { removeFrom(tr.items, id); deleteDocs(d => d.itemId === id); commit(); toast('Usunięto'); }
+      if (await ask(f.dataset.kind === 'option' ? 'Usunąć tę opcję?' : f.dataset.kind === 'tobook' ? 'Usunąć z listy do zarezerwowania?' : 'Usunąć ten koszt?' + (docsFor(tr.id, id).length ? ' Zapisane przy nim pliki też znikną z telefonu.' : ''))) { removeFrom(tr.items, id); deleteDocs(d => d.itemId === id); commit(); toast('Usunięto'); }
       break;
     }
     case 'rate-on-date': {
@@ -2470,6 +2535,27 @@ document.addEventListener('click', async e => {
       x.who = ring[(ring.indexOf(x.who || '') + 1) % ring.length]; touch(x); commit(); break;
     }
     case 'paste': if (t) pasteDlg(t, el.dataset.kind); break;
+    case 'new-tb': { const txt = $('#tb-add input[name=text]')?.value.trim() || '', bb = $('#tb-add input[name=bookBy]')?.value || ''; if (t) itemForm(t, null, {kind:'tobook', cat:txt ? (guessCat(txt) === 'other' ? 'attractions' : guessCat(txt)) : 'attractions', data:{title:txt, bookBy:bb, amount:''}}); break; }
+    case 'book-tb': case 'book-tb-form': {
+      const f = act === 'book-tb-form' ? $('#f-item') : null;
+      const tr = f ? getTrip(f.dataset.trip) : t, it = (tr?.items || []).find(i => i.id === (f ? f.dataset.item : el.dataset.id)); if (!it) break;
+      Object.assign(it, {kind:'cost', status:'todo', rateLocked:false, splitAmong:[], paidBy:''}); delete it.bookBy; touch(it); commit();
+      setTimeout(() => itemForm(tr, it, {note:'Super! Uzupełnij cenę, status płatności i szczegóły rezerwacji. Możesz też wkleić mail z potwierdzeniem.', openPaste:true}), 30);
+      break;
+    }
+    case 'inline-parse': {
+      const f = $('#f-item'), txt = $('#inline-paste-text').value;
+      const x = parseBooking(txt)[0];
+      if (!x) { toast('Nie rozpoznałem rezerwacji w tym tekście'); break; }
+      let n = 0;
+      const set = (name, v) => { const inp = f.querySelector(`[name=${name}]`); if (inp && v !== '' && v != null) { inp.value = v; n++; } };
+      if (!f.querySelector('[name=title]').value.trim()) set('title', x.title);
+      ['provider', 'bookedVia', 'bookingRef', 'date', 'time', 'endDate', 'endTime', 'address', 'freeCancel'].forEach(k => set(k, x[k]));
+      if (x.amount) { set('amount', numStr(x.amount)); if (x.currency) set('currency', x.currency); }
+      if (x.currency) ensureRate(x.currency).then(() => updateItemForm(f));
+      updateItemForm(f); f.querySelector('.inline-paste').open = false;
+      toast(n ? `Uzupełniono pola: ${n}` : 'Nie znalazłem nowych danych'); break;
+    }
     case 'pick-places': $('#file-places').click(); break;
     case 'add-parsed': {
       const f = $('#f-parsed'), tr = getTrip(f.dataset.trip), sel = new FormData(f).getAll('p').map(Number);
@@ -2639,6 +2725,11 @@ document.addEventListener('submit', async e => {
     day.entries.push(touch({id:uid(), time:fd.get('time'), text:fd.get('text').trim()}));
     touch(day);
     UI.focus = `form[data-date="${date}"] input[name=text]`;
+    commit();
+  } else if (kind === 'add-tb') {
+    const txt = fd.get('text').trim(), g = guessCat(txt);
+    (t.items ||= []).push(touch({id:uid(), c:now(), kind:'tobook', title:txt, category:g === 'other' ? 'attractions' : g, amount:'', currency:t.currency || 'PLN', unit:'total', bookBy:fd.get('bookBy') || '', who:'', date:'', link:'', note:''}));
+    UI.focus = '#tb-add input[name=text]';
     commit();
   } else if (kind === 'add-todo') {
     (t.todos ||= []).push(touch({id:uid(), text:fd.get('text').trim(), due:fd.get('due') || '', time:'', who:fd.get('who') || '', done:false}));
