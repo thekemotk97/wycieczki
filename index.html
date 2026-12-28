@@ -418,7 +418,8 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 /* booking status of a plan entry */
 .book-sel{width:auto;font-size:.75rem;font-weight:700;padding:3px 6px;border-radius:99px;border:1px solid var(--line);background:var(--field);color:var(--muted);cursor:pointer}
 .book-sel.bk-tobook{background:var(--sun-weak);color:var(--sun);border-color:transparent}
-.book-sel.bk-booked{background:var(--ok-weak);color:var(--ok);border-color:transparent}
+.book-sel.bk-topay{background:var(--coral-weak);color:var(--coral);border-color:transparent}
+.book-sel.bk-paid{background:var(--ok-weak);color:var(--ok);border-color:transparent}
 @media (max-width:560px){.entries li{grid-template-columns:48px 1fr auto}.entries li .book-sel{grid-column:2;justify-self:start}}
 
 /* settings */
@@ -2307,6 +2308,8 @@ function pdfLines(items, xmin = -1, xmax = 1e9) {
     return {y:L.y, x:L.items[0].x, s:Math.max(...L.items.map(i => i.s)), items:L.items, text:text.replace(/\s+/g, ' ').trim()};
   });
 }
+const PDF_MOVE = /^(Pieszo|Transportem publicznym|Autobusem|Samochodem|Pociągiem|Rowerem|Promem|Samolotem|Taksówką|Walk|Public transport|By car|By bus|By train)\b/i;
+const MOVE_NAME = {'transportem publicznym':['🚇', 'Transport publiczny'], 'autobusem':['🚌', 'Autobus'], 'samochodem':['🚗', 'Samochód'], 'pociągiem':['🚆', 'Pociąg'], 'promem':['⛴️', 'Prom'], 'samolotem':['✈️', 'Lot'], 'taksówką':['🚕', 'Taksówka'], 'rowerem':['🚲', 'Rower'], 'public transport':['🚇', 'Transport publiczny'], 'by car':['🚗', 'Samochód'], 'by bus':['🚌', 'Autobus'], 'by train':['🚆', 'Pociąg']};
 function parseTripomaticPdf(pages) {
   const r = {title:'', start:'', end:'', days:[], bookings:[], coords:{}};
   const p1 = pdfLines(pages[0] || []);
@@ -2323,7 +2326,8 @@ function parseTripomaticPdf(pages) {
   const headOf = items => items.find(i => i.y > 750 && i.s >= 13.5 && i.x < 160);
   const dateOf = (items, h) => h && items.find(i => i.x > 350 && Math.abs(i.y - h.y) < 6 && /^\d{1,2}\s+\p{L}{3,}/u.test(i.t.trim()));
   const LABEL = /^(POCZĄTEK WYCIECZKI|KONIEC WYCIECZKI|ZAMELDOWANIE|WYMELDOWANIE|NOCLEG|START OF TRIP|END OF TRIP|CHECK-IN|CHECK-OUT|ACCOMMODATION)$/i;
-  const MOVE = /^(Pieszo|Transportem publicznym|Autobusem|Samochodem|Pociągiem|Rowerem|Promem|Samolotem|Taksówką|Walk|Public transport|By car|By bus|By train)\b/i;
+  const MOVE = PDF_MOVE;
+  let mv = null;
   let phase = 'pre', day = null, place = null, mode = '', label = '', lastName = false, lastY = 0;
   pages.forEach((items, pi) => {
     const h = headOf(items), dIt = dateOf(items, h);
@@ -2359,7 +2363,7 @@ function parseTripomaticPdf(pages) {
         if (l.s < 7.6) {
           lastName = false;
           if (LABEL.test(tx)) { label = tx.toUpperCase(); continue; }
-          if (/do zarezerwowania|to book/i.test(tx)) { if (place && mode === 'place') place.tobook = findAmounts(tx)[0] || {v:0}; continue; }
+          if (/do zarezerwowania|to book/i.test(tx)) { if (place && mode === 'place') place.tobook = findAmounts(tx)[0] || {v:0}; else if (mv && mode === 'move') mv.tobook = findAmounts(tx)[0] || {v:0}; continue; }
           if (/zarezerwowane|booked/i.test(tx) && place && mode === 'place') place.reserved = true;
           continue;
         }
@@ -2369,7 +2373,8 @@ function parseTripomaticPdf(pages) {
           lastName = true; lastY = l.y; continue;
         }
         lastName = false;
-        if (MOVE.test(tx) && /·/.test(tx)) { mode = 'move'; continue; }
+        if (MOVE.test(tx) && /·/.test(tx)) { mode = 'move'; mv = {type:'move', head:tx, sub:[], tobook:null}; day.places.push(mv); continue; }
+        if (mode === 'move') { if (mv && !/^(Transport publiczny|Autobus|Pociąg|Prom|Samochód|Taksówka|Public transport|Bus|Train|Car)$/i.test(tx)) mv.sub.push(tx); continue; }
         if (mode !== 'place' || !place) continue;
         if ((m = tx.match(/^(\d{1,2}:\d{2})\s*→\s*([^→]+?)\s*→\s*(\d{1,2}:\d{2})/))) { place.time = m[1].padStart(5, '0'); place.dur = m[2].trim(); place.end = m[3].padStart(5, '0'); if (/zarezerwowane|booked/i.test(tx)) place.reserved = true; continue; }
         if ((m = tx.match(/^(\d+\s*h(?:\s*\d+\s*min)?|\d+\s*min)(?=\s|$)/i))) { place.dur = m[1]; if (/zarezerwowane|booked/i.test(tx)) place.reserved = true; continue; }
@@ -2392,7 +2397,7 @@ function parseTripomaticPdf(pages) {
       }
     }
   });
-  r.days.forEach(d => d.places.forEach(p => { p.note = p.note.join(' ').replace(/\s+/g, ' ').trim(); }));
+  r.days.forEach(d => d.places.forEach(p => { if (p.type === 'move') p.note = p.sub.join(' · ').replace(/\s+/g, ' ').trim(); else p.note = p.note.join(' ').replace(/\s+/g, ' ').trim(); }));
   return r;
 }
 async function importPdf(t, file) {
@@ -2413,12 +2418,14 @@ async function importPdf(t, file) {
 const isHotelLabel = l => /NOCLEG|ZAMELDOWANIE|WYMELDOWANIE|ACCOMMODATION|CHECK-/i.test(l || '');
 function pdfDlg(t, r) {
   UI.pdfImport = r;
-  const places = r.days.flatMap(d => d.places.filter(p => !isHotelLabel(p.label)));
+  const places = r.days.flatMap(d => d.places.filter(p => p.type !== 'move' && !isHotelLabel(p.label)));
+  const moves = r.days.flatMap(d => d.places.filter(p => p.type === 'move' && !/^(pieszo|walk)/i.test(p.head)));
+  const hasOld = (t.days || []).some(d => (d.entries || []).some(e => e.place || e.role));
   const withC = places.filter(p => r.coords[normName(p.name)]).length;
   const same = t.start === r.start && t.end === r.end;
   r.bookings.forEach(b => {
     const d = b.dayIndex ? r.days[b.dayIndex - 1] : null;
-    b.reserved = !!(d && d.places.some(p => normName(p.name) === normName(b.name) && p.reserved));
+    b.reserved = !!(d && d.places.some(p => p.name && normName(p.name) === normName(b.name) && p.reserved));
     const date = b.date || (d ? d.date : '');
     b.exists = (t.items || []).some(it => normName(it.title) === normName(b.name) && (!date || !it.date || it.date === date));
   });
@@ -2429,6 +2436,9 @@ function pdfDlg(t, r) {
     ${r.start && !same ? `<label class="check"><input type="checkbox" name="setDates"${t.start ? '' : ' checked'}> Ustaw daty wyjazdu: ${esc(range)}</label>${t.start ? `<p class="small-note" style="margin:-6px 0 0 26px">Wyjazd ma teraz daty ${esc(dateRange(t))}. Bez zmiany dni z PDF trafią po kolei do obecnych dni.</p>` : ''}` : ''}
     <label class="check"><input type="checkbox" name="titles" checked> Tytuły dni, np. „${esc(r.days[0]?.title || '')}”</label>
     <label class="check"><input type="checkbox" name="plan" checked> Miejsca do planu dni – z godzinami, czasem zwiedzania, opisami i mapą</label>
+    <label class="check"><input type="checkbox" name="hotels" checked> Hotele w planie dnia – zameldowanie, wymeldowanie, start z noclegu i powrót</label>
+    <label class="check"><input type="checkbox" name="moves" checked> Przejazdy (${moves.length}) – autobus, transport publiczny, samochód, z opisem trasy. Krótkie spacery pomijam.</label>
+    ${hasOld ? '<label class="check"><input type="checkbox" name="replace" checked> Zastąp wcześniej zaimportowane punkty planu, w tej samej kolejności co w PDF. Statusy rezerwacji i Twoje własne punkty zostaną.</label>' : ''}
     ${r.bookings.length ? `<fieldset><legend>Z listy rezerwacji</legend>
       ${r.bookings.map((b, i) => `<label class="check" style="align-items:flex-start"><input type="checkbox" name="b" value="${i}"${b.exists ? '' : ' checked'}> <span>${catOf(b.cat).ico} ${esc(b.name)}<br><small class="muted">${esc([b.date ? fmtDate(b.date) + (b.endDate ? ' – ' + fmtDate(b.endDate) : '') : b.dayIndex ? 'dzień ' + b.dayIndex : '', b.amount ? '≈ ' + fmt(b.amount, b.cur || 'USD', 0) : 'cena nieznana', b.exists ? 'już jest w wyjeździe' : b.reserved ? 'zarezerwowane → do kosztów' : '→ do zarezerwowania'].filter(Boolean).join(', '))}</small></span></label>`).join('')}
     </fieldset>` : ''}
@@ -2447,17 +2457,40 @@ function applyPdf(t, fd) {
     if (!day) { day = {id:uid(), date, title:'', entries:[]}; t.days.push(day); }
     day.entries ||= [];
     if (fd.get('titles') && d.title && !day.title) day.title = d.title;
-    if (fd.get('plan')) {
-      const have = new Set(day.entries.map(e => normName(e.text)));
-      for (const p of d.places) {
-        if (isHotelLabel(p.label)) continue;
-        const k = normName(p.name); if (have.has(k)) continue; have.add(k);
-        const c = r.coords[k];
-        const lab = /POCZĄTEK|START/i.test(p.label) ? 'Początek wycieczki' : /KONIEC|END/i.test(p.label) ? 'Koniec wycieczki' : '';
-        const note = [lab, p.dur ? (p.end ? `${p.dur}, do ${p.end}` : p.dur) : '', p.note].filter(Boolean).join('. ').slice(0, 600);
-        day.entries.push(touch({id:uid(), time:p.time || '', text:p.name, note, lat:c?.lat, lon:c?.lon, place:true, book:p.reserved ? 'booked' : undefined}));
-        n++;
+    if (fd.get('plan') || fd.get('hotels') || fd.get('moves')) {
+      const keyOf = e => normName(e.text) + '|' + (e.role || '');
+      const carry = {};
+      if (fd.get('replace')) {
+        day.entries.filter(e => e.place || e.role).forEach(e => { carry[keyOf(e)] = {book:e.book, itemId:e.itemId}; removeFrom(day.entries, e.id); });
       }
+      const have = new Set(day.entries.map(keyOf));
+      const stops = d.places.map((p, j) => p.type === 'move' ? -1 : j).filter(j => j >= 0);
+      d.places.forEach((p, j) => {
+        let e;
+        if (p.type === 'move') {
+          const mm = p.head.match(PDF_MOVE), w = (mm?.[1] || '').toLowerCase();
+          if (!fd.get('moves') || !w || /^(pieszo|walk)/.test(w)) return;
+          const [ico, nm] = MOVE_NAME[w] || ['🚌', mm[1]];
+          const rest = p.head.slice(mm[0].length).replace(/^\s*·\s*/, '').replace(/\s*·\s*/g, ', ').trim();
+          e = {time:'', text:`${ico} ${nm}${rest ? ', ' + rest : ''}`, note:p.note.slice(0, 500), role:'move', book:p.tobook ? 'tobook' : undefined};
+        } else if (isHotelLabel(p.label)) {
+          if (!fd.get('hotels')) return;
+          const role = /ZAMELD|CHECK-IN/i.test(p.label) ? 'checkin' : /WYMELD|CHECK-OUT/i.test(p.label) ? 'checkout' : j === stops[0] ? 'stay-start' : 'stay-end';
+          const c = r.coords[normName(p.name)];
+          e = {time:'', text:p.name, note:{checkin:'Zameldowanie', checkout:'Wymeldowanie', 'stay-start':'Start z noclegu', 'stay-end':'Powrót na nocleg'}[role], lat:c?.lat, lon:c?.lon, place:true, role:'hotel-' + role};
+        } else {
+          if (!fd.get('plan')) return;
+          const c = r.coords[normName(p.name)];
+          const lab = /POCZĄTEK|START/i.test(p.label) ? 'Początek wycieczki' : /KONIEC|END/i.test(p.label) ? 'Koniec wycieczki' : '';
+          const note = [lab, p.dur ? (p.end ? `${p.dur}, do ${p.end}` : p.dur) : '', p.note].filter(Boolean).join('. ').slice(0, 600);
+          e = {time:p.time || '', text:p.name, note, lat:c?.lat, lon:c?.lon, place:true, book:p.reserved ? 'topay' : undefined};
+        }
+        const k = keyOf(e); if (have.has(k)) return; have.add(k);
+        if (carry[k]) { if (carry[k].book) e.book = carry[k].book; if (carry[k].itemId !== undefined) e.itemId = carry[k].itemId; }
+        day.entries.push(touch({id:uid(), ...e}));
+        n++;
+      });
+      if (fd.get('replace')) day.entries.sort((a, b) => (a.place || a.role ? 0 : 1) - (b.place || b.role ? 0 : 1));
     }
     touch(day);
   });
@@ -2472,9 +2505,18 @@ function applyPdf(t, fd) {
     (t.items ||= []).push(item);
     const dd = date && (t.days || []).find(d => d.date === date);
     const en = dd && (dd.entries || []).find(e => normName(e.text) === normName(item.title));
-    if (en) { en.itemId = item.id; en.book = isTB(item) ? 'tobook' : 'booked'; touch(en); touch(dd); }
+    const en2 = en || (x.cat === 'transport' && dd && (dd.entries || []).find(e => e.role === 'move' && e.book === 'tobook' && !e.itemId));
+    if (en2 && !en) { en2.itemId = item.id; touch(en2); touch(dd); }
+    if (en) { en.itemId = item.id; en.book = isTB(item) ? 'tobook' : 'topay'; touch(en); touch(dd); }
     b++;
   });
+  // transport entries marked "do zarezerwowania" link to the transport item of that day
+  (t.days || []).forEach(d => (d.entries || []).forEach(e => {
+    if (e.role !== 'move' || e.book !== 'tobook' || e.itemId) return;
+    const used = new Set((d.entries || []).map(x => x.itemId).filter(Boolean));
+    const it = (t.items || []).find(i => i.category === 'transport' && !isOpt(i) && i.date === d.date && !used.has(i.id));
+    if (it) { e.itemId = it.id; touch(e); touch(d); }
+  }));
   return {n, b};
 }
 
@@ -2483,33 +2525,42 @@ function linkedItem(t, day, e) {
   if (e.itemId) { const it = (t.items || []).find(i => i.id === e.itemId); if (it) return it; }
   if (e.itemId === null) return null;
   const k = normName(e.text);
-  return (t.items || []).find(i => !isOpt(i) && normName(i.title) === k && (!i.date || i.date === day.date)) || null;
+  return (t.items || []).find(i => !isOpt(i) && normName(i.title) === k && (!i.date || i.date === day.date || (i.endDate && i.date <= day.date && day.date <= i.endDate))) || null;
 }
 function entryBook(t, day, e) {
   const it = linkedItem(t, day, e);
-  if (e.book) { if (e.book === 'none') return 'none'; if (it) return isTB(it) ? 'tobook' : 'booked'; return e.book === 'tobook' ? 'none' : e.book; }
-  if (it) return isTB(it) ? 'tobook' : 'booked';
-  return /(^|\.\s)zarezerwowane/i.test(e.note || '') ? 'booked' : 'none';
+  const fromItem = () => isTB(it) ? 'tobook' : it.status === 'paid' ? 'paid' : 'topay';
+  if (e.book === 'none') return 'none';
+  if (it) return fromItem();
+  if (e.book === 'paid') return 'paid';
+  if (e.book === 'booked' || e.book === 'topay') return 'topay';
+  if (e.book === 'tobook') return 'none';
+  return /(^|\.\s)zarezerwowane/i.test(e.note || '') ? 'topay' : 'none';
 }
+const BOOK_OPTS = [['none', 'bez rezerwacji'], ['tobook', 'do rezerwacji'], ['topay', 'zarezerwowane, do zapłaty'], ['paid', 'opłacone']];
 function bookSel(t, day, e) {
   const st = entryBook(t, day, e);
-  return `<select class="book-sel bk-${st}" data-change="entry-book" data-date="${day.date}" data-id="${e.id}" aria-label="Rezerwacja: ${esc(e.text)}">${opts([['none', 'bez rezerwacji'], ['tobook', 'do rezerwacji'], ['booked', 'zarezerwowane']], st)}</select>`;
+  return `<select class="book-sel bk-${st}" data-change="entry-book" data-date="${day.date}" data-id="${e.id}" aria-label="Rezerwacja: ${esc(e.text)}">${opts(BOOK_OPTS, st)}</select>`;
 }
 function setEntryBook(t, date, id, st) {
   const day = (t?.days || []).find(d => d.date === date), e = day?.entries?.find(x => x.id === id);
   if (!e) return;
   let it = linkedItem(t, day, e);
+  const g = guessCat(e.text), cat = e.role === 'move' ? 'transport' : /^hotel-/.test(e.role || '') ? 'stay' : g === 'other' ? 'attractions' : g;
+  const newItem = kind => touch({id:uid(), c:now(), kind, title:e.text, category:cat, amount:'', currency:t.currency || 'PLN', unit:'total', date, bookBy:'', who:'', link:'', note:'Z planu dnia.', splitAmong:[], paidBy:'', status:'todo'});
   if (st === 'tobook') {
-    if (!it) {
-      const g = guessCat(e.text);
-      it = touch({id:uid(), c:now(), kind:'tobook', title:e.text, category:g === 'other' ? 'attractions' : g, amount:'', currency:t.currency || 'PLN', unit:'total', date, bookBy:'', who:'', link:'', note:'Z planu dnia.', splitAmong:[], paidBy:''});
-      (t.items ||= []).push(it);
-      toast('Dodano do listy „Do zarezerwowania” w kosztach');
-    } else if (isCost(it) && !(+it.amount)) { it.kind = 'tobook'; touch(it); }
+    if (!it) { it = newItem('tobook'); (t.items ||= []).push(it); toast('Dodano do listy „Do zarezerwowania” w kosztach'); }
+    else if (isCost(it) && !(+it.amount) && it.status !== 'paid') { it.kind = 'tobook'; touch(it); }
     e.itemId = it.id;
-  } else if (st === 'booked') {
-    if (it && isTB(it)) { Object.assign(it, {kind:'cost', status:'todo', rateLocked:false}); delete it.bookBy; touch(it); toast('Przeniesiono do kosztów – uzupełnij tam cenę i szczegóły rezerwacji'); }
-    e.itemId = it ? it.id : undefined;
+  } else if (st === 'topay' || st === 'paid') {
+    if (!it) { it = newItem('cost'); (t.items ||= []).push(it); }
+    if (isTB(it)) { it.kind = 'cost'; delete it.bookBy; }
+    const was = it.status;
+    it.status = st === 'paid' ? 'paid' : (it.status === 'paid' ? 'todo' : it.status || 'todo');
+    if (st === 'paid' && was !== 'paid' && (it.currency || 'PLN') !== 'PLN' && !it.rateLocked && rateOf(it.currency)) { it.rateLocked = true; it.rate = rateOf(it.currency); it.rateDate = localDate(); }
+    touch(it);
+    toast(st === 'paid' ? 'Oznaczono w kosztach jako opłacone. Uzupełnij tam kwotę, jeśli jej brakuje.' : 'Jest w kosztach jako „do zapłaty”. Uzupełnij tam cenę i termin płatności.');
+    e.itemId = it.id;
   } else {
     if (it && isTB(it)) removeFrom(t.items, it.id);
     e.itemId = null;
@@ -2939,7 +2990,7 @@ document.addEventListener('submit', async e => {
     e.preventDefault();
     const t = getTrip(f.dataset.trip), res = applyPdf(t, new FormData(f));
     closeDlg(); commit(); refreshRates();
-    return toast(`Dodano do planu: ${res.n} ${plural(res.n, 'miejsce', 'miejsca', 'miejsc')}${res.b ? `, rezerwacje: ${res.b}` : ''}`);
+    return toast(`Dodano do planu: ${res.n} ${plural(res.n, 'punkt', 'punkty', 'punktów')}${res.b ? `, rezerwacje: ${res.b}` : ''}`);
   }
   if (f.id === 'f-places') {
     e.preventDefault();
