@@ -380,6 +380,7 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .agenda .d.late{color:var(--coral)}
 .agenda a{color:var(--muted);font-size:.85rem;text-decoration:none}
 .bag-note{display:flex;gap:10px;align-items:flex-start}
+.bag-box{display:grid;gap:10px}
 .form:not([data-cat=flights]) .only-flights{display:none}
 
 /* today screen */
@@ -412,6 +413,7 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .tb-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.tb-row{grid-template-columns:28px 1fr}.tb-row .acts{grid-column:2;justify-content:flex-start}}
 .form[data-kind=tobook] .no-opt,.form[data-kind=tobook] .no-tb{display:none}
+.form[data-kind=option] .only-nonopt{display:none}
 .form:not([data-kind=tobook]) .only-tb{display:none}
 .inline-paste summary{cursor:pointer;font-weight:600;color:var(--sea-ink);font-size:.9rem}
 
@@ -1245,10 +1247,10 @@ function toBookCard(t) {
     ${list.length ? '' : '<p class="small-note" style="margin-bottom:8px">Rzeczy, którymi trzeba się jeszcze zająć, np. bilety do Sagrada Família. Cena i szczegóły mogą być na razie nieznane.</p>'}
     ${list.map(it => {
       const v = +it.amount ? pln(t, it) : null, di = it.bookBy ? dueInfo(it.bookBy) : null, link = safeUrl(it.link);
-      const sub = [v != null ? '≈ ' + fmt0(v) : 'cena nieznana', it.date ? 'na ' + fmtDate(it.date, {weekday:'short', day:'numeric', month:'short'}) : '', personName(t, it.who) ? 'zajmuje się ' + personName(t, it.who) : '', it.note].filter(Boolean);
+      const sub = [v != null ? '≈ ' + fmt0(v) + ((it.currency || 'PLN') !== 'PLN' ? ` (${fmt(itemTotal(t, it), it.currency, 0)})` : '') : +it.amount ? '≈ ' + fmt(itemTotal(t, it), it.currency || 'PLN', 0) : 'cena nieznana', it.date ? 'na ' + fmtDate(it.date, {weekday:'short', day:'numeric', month:'short'}) : '', personName(t, it.who) ? 'zajmuje się ' + personName(t, it.who) : '', it.note].filter(Boolean);
       return `<div class="tb-row"><span aria-hidden="true">${catOf(it.category).ico}</span>
         <span class="txt" data-act="edit-item" data-id="${it.id}"><b>${esc(it.title)}</b><small>${esc(sub.join(', '))}</small></span>
-        <span class="acts">${di ? `<span class="due ${di.cls}">zarezerwować ${di.cls === 'late' ? '– ' + esc(di.txt) : esc(di.txt === 'dziś' || di.txt === 'jutro' ? di.txt : 'do ' + fmtDate(it.bookBy))}</span>` : ''}${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Strona</a>` : ''}<button class="btn small primary" data-act="book-tb" data-id="${it.id}">Zarezerwowane</button></span>
+        <span class="acts">${di ? `<span class="due ${di.cls}">zarezerwować ${di.cls === 'late' ? '– ' + esc(di.txt) : esc(di.txt === 'dziś' || di.txt === 'jutro' ? di.txt : 'do ' + fmtDate(it.bookBy))}</span>` : ''}${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Strona</a>` : ''}<button class="btn small" data-act="edit-item" data-id="${it.id}">Edytuj</button><button class="btn small primary" data-act="book-tb" data-id="${it.id}">Zarezerwowane</button></span>
       </div>`;
     }).join('')}
     <form class="add-line" data-form="add-tb" id="tb-add" style="margin-top:10px;flex-wrap:wrap">
@@ -1819,12 +1821,12 @@ function itemForm(t, it, pre = {}) {
     <div class="dlg-head"><h2>${title}</h2>${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">${kind === 'option' ? 'Oferta' : 'Rezerwacja'}</a>` : ''}<button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <div class="grid2">
       <label>Kategoria<select name="category">${opts(CATS.map(c => [c.id, c.ico + ' ' + c.name]), src.category)}</select></label>
-      <label class="no-opt">Status<select name="status">${opts(Object.entries(STATUS), src.status || 'todo')}</select></label>
+      <label class="only-nonopt">Status<select name="status">${opts([['tobook', 'Do zarezerwowania'], ...Object.entries(STATUS)], kind === 'tobook' ? 'tobook' : src.status || 'todo')}</select></label>
       <label class="only-opt">Grupa (co porównujesz)<input name="group" list="group-list" value="${esc(src.group || '')}" placeholder="np. Lot do Barcelony"><datalist id="group-list">${groupNames.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label>
     </div>
     <label>Co<input name="title" value="${esc(src.title || '')}" placeholder="${kind === 'option' ? 'np. Wizz Air, wylot rano' : 'np. Nocleg Andora'}" required ${isNew ? 'autofocus' : ''}></label>
     <div class="grid2">
-      <label>${kind === 'tobook' ? 'Szacowany koszt (jeśli znasz)' : 'Kwota'}<input name="amount" inputmode="decimal" value="${esc(numStr(src.amount))}" placeholder="${kind === 'tobook' ? 'np. 26' : '0,00'}"></label>
+      <label><span class="lbl-amount">${kind === 'tobook' ? 'Szacowany koszt (jeśli znasz)' : 'Kwota'}</span><input name="amount" inputmode="decimal" value="${esc(numStr(src.amount))}" placeholder="${kind === 'tobook' ? 'np. 26' : '0,00'}"></label>
       <label>Waluta<select name="currency">${curOpts(src.currency || 'PLN')}</select></label>
     </div>
     <label>Kwota jest liczona<select name="unit">${opts(Object.entries(UNITS).map(([k, u]) => [k, u.l]), src.unit || 'total')}</select></label>
@@ -1839,11 +1841,11 @@ function itemForm(t, it, pre = {}) {
       <label>Zarezerwować do<input type="date" name="bookBy" value="${esc(src.bookBy || '')}"></label>
       ${ppl.length ? `<label>Kto się tym zajmie<select name="who">${opts([['', 'Ktokolwiek'], ...ppl.map(p => [p.id, p.name])], src.who || '')}</select></label>` : '<span></span>'}
     </div>
-    ${kind === 'cost' ? `<details class="inline-paste"${pre.openPaste ? ' open' : ''}><summary>Wypełnij z wklejonego maila z potwierdzeniem</summary>
+    ${kind !== 'option' ? `<details class="inline-paste"${pre.openPaste ? ' open' : ''}><summary>Wypełnij z wklejonego maila z potwierdzeniem</summary>
       <textarea id="inline-paste-text" class="paste-area" style="min-height:110px;margin-top:8px" placeholder="Wklej treść maila…"></textarea>
       <div class="actions" style="margin-top:6px"><button type="button" class="btn small" data-act="inline-parse">Uzupełnij pola</button><span class="small-note">Tekst analizuję tylko na tym urządzeniu.</span></div>
     </details>` : ''}
-    <fieldset><legend>${kind === 'option' ? 'Szczegóły oferty' : kind === 'tobook' ? 'Szczegóły' : 'Rezerwacja'}</legend>
+    <fieldset><legend class="lbl-legend">${kind === 'option' ? 'Szczegóły oferty' : kind === 'tobook' ? 'Szczegóły' : 'Rezerwacja'}</legend>
       <div class="grid2 no-tb">
         <label>Nazwa (hotel, linia, firma)<input name="provider" value="${esc(src.provider || '')}" placeholder="np. YOMO Centric"></label>
         <label>${kind === 'option' ? 'Gdzie znaleziona' : 'Zarezerwowano przez'}<input name="bookedVia" list="via-list" value="${esc(src.bookedVia || '')}" placeholder="np. Booking.com"></label>
@@ -1854,7 +1856,7 @@ function itemForm(t, it, pre = {}) {
         <label>Bezpłatna anulacja do<input type="date" name="freeCancel" value="${esc(src.freeCancel || '')}"></label>
       </div>
       <label class="no-opt">Adres<input name="address" value="${esc(src.address || '')}" placeholder="ulica, miasto"></label>
-      <div class="only-flights" style="display:grid;gap:10px">
+      <div class="only-flights bag-box">
         <div class="grid2">
           <label>Bagaż w cenie<select name="bag">${opts([['', 'nie wpisano'], ...Object.entries(BAGS)], src.bag || '')}</select></label>
           <label>Dopłata za bagaż (łącznie)<input name="bagFee" inputmode="decimal" value="${esc(numStr(src.bagFee))}" placeholder="0,00"></label>
@@ -1900,6 +1902,12 @@ function updateItemForm(f) {
   if (!f || !f.isConnected) return;
   const t = getTrip(f.dataset.trip); if (!t) return;
   const cur = f.currency.value, st = f.status.value;
+  if (f.dataset.kind !== 'option') {
+    f.dataset.kind = st === 'tobook' ? 'tobook' : 'cost';
+    f.querySelector('.lbl-amount').textContent = st === 'tobook' ? 'Szacowany koszt (jeśli znasz)' : 'Kwota';
+    f.querySelector('.lbl-legend').textContent = st === 'tobook' ? 'Szczegóły' : 'Rezerwacja';
+    const bt = f.querySelector('[data-act=book-tb-form]'); if (bt) bt.hidden = st !== 'tobook';
+  }
   f.dataset.status = st;
   if (cur !== 'PLN') f.dataset.foreign = '1'; else delete f.dataset.foreign;
   if (f.rateLocked.checked) f.dataset.locked = '1'; else delete f.dataset.locked;
@@ -1927,6 +1935,8 @@ function saveItem(f) {
   const isNew = !it;
   const kind = f.dataset.kind;
   if (!it) { it = {id:uid(), c:now(), kind}; (t.items ||= []).push(it); }
+  it.kind = kind;
+  if (kind === 'cost') delete it.bookBy;
   const ppl = t.people || [];
   const split = fd.getAll('split');
   const oldAmount = it.amount;
@@ -2550,7 +2560,7 @@ function setEntryBook(t, date, id, st) {
   const newItem = kind => touch({id:uid(), c:now(), kind, title:e.text, category:cat, amount:'', currency:t.currency || 'PLN', unit:'total', date, bookBy:'', who:'', link:'', note:'Z planu dnia.', splitAmong:[], paidBy:'', status:'todo'});
   if (st === 'tobook') {
     if (!it) { it = newItem('tobook'); (t.items ||= []).push(it); toast('Dodano do listy „Do zarezerwowania” w kosztach'); }
-    else if (isCost(it) && !(+it.amount) && it.status !== 'paid') { it.kind = 'tobook'; touch(it); }
+    else if (isCost(it)) { it.kind = 'tobook'; touch(it); }
     e.itemId = it.id;
   } else if (st === 'topay' || st === 'paid') {
     if (!it) { it = newItem('cost'); (t.items ||= []).push(it); }
