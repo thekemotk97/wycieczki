@@ -2426,11 +2426,20 @@ async function importPdf(t, file) {
   } catch (e) { toast(e.message || 'Nie udało się odczytać PDF'); }
 }
 const isHotelLabel = l => /NOCLEG|ZAMELDOWANIE|WYMELDOWANIE|ACCOMMODATION|CHECK-/i.test(l || '');
+const fromTripomatic = i => i.src === 'tripomatic' || /^(Z planu Tripomatic|Zarezerwowane w Tripomatic)/.test(i.note || '');
+const fromPlanSel = i => i.src === 'plan' || i.note === 'Z planu dnia.';
 function pdfDlg(t, r) {
   UI.pdfImport = r;
   const places = r.days.flatMap(d => d.places.filter(p => p.type !== 'move' && !isHotelLabel(p.label)));
   const moves = r.days.flatMap(d => d.places.filter(p => p.type === 'move' && !/^(pieszo|walk)/i.test(p.head)));
   const hasOld = (t.days || []).some(d => (d.entries || []).some(e => e.place || e.role));
+  const newNames = new Set([...r.days.flatMap(d => d.places.filter(p => p.name).map(p => normName(p.name))), ...r.bookings.map(x => normName(x.name))]);
+  const gone = [...new Set((t.days || []).flatMap(d => (d.entries || []).filter(e => e.place && !newNames.has(normName(e.text))).map(e => e.text)))];
+  const goneSet = new Set(gone.map(normName));
+  const goneTB = (t.items || []).filter(i => isTB(i) && !newNames.has(normName(i.title)) && (fromTripomatic(i) || (fromPlanSel(i) && goneSet.has(normName(i.title)))));
+  const keepCost = (t.items || []).filter(i => isCost(i) && !newNames.has(normName(i.title)) && (fromTripomatic(i) || (fromPlanSel(i) && goneSet.has(normName(i.title)))));
+  UI.pdfGone = {count:gone.length, tb:goneTB.map(i => i.id)};
+  const list = a => esc(a.slice(0, 12).join(', ')) + (a.length > 12 ? ` i ${a.length - 12} więcej` : '');
   const withC = places.filter(p => r.coords[normName(p.name)]).length;
   const same = t.start === r.start && t.end === r.end;
   r.bookings.forEach(b => {
@@ -2448,7 +2457,12 @@ function pdfDlg(t, r) {
     <label class="check"><input type="checkbox" name="plan" checked> Miejsca do planu dni – z godzinami, czasem zwiedzania, opisami i mapą</label>
     <label class="check"><input type="checkbox" name="hotels" checked> Hotele w planie dnia – zameldowanie, wymeldowanie, start z noclegu i powrót</label>
     <label class="check"><input type="checkbox" name="moves" checked> Przejazdy (${moves.length}) – autobus, transport publiczny, samochód, z opisem trasy. Krótkie spacery pomijam.</label>
-    ${hasOld ? '<label class="check"><input type="checkbox" name="replace" checked> Zastąp wcześniej zaimportowane punkty planu, w tej samej kolejności co w PDF. Statusy rezerwacji i Twoje własne punkty zostaną.</label>' : ''}
+    ${hasOld ? `<label class="check"><input type="checkbox" name="replace" checked> Zaktualizuj plan według nowego PDF: kolejność, dni i miejsca jak w Tripomatic. Statusy rezerwacji i Twoje własne dopisane punkty zostaną.</label>
+      <div class="small-note" style="margin:-6px 0 0 26px;display:grid;gap:4px">
+        <span>${gone.length ? `Zniknie z planu, bo nie ma tego w nowym PDF: <b>${list(gone)}</b>.` : 'Żadne miejsce nie zniknie – wszystkie są w nowym PDF.'}</span>
+        ${goneTB.length ? `<span>Z listy „Do zarezerwowania” usunę: ${list(goneTB.map(i => i.title))}.</span>` : ''}
+        ${keepCost.length ? `<span>W kosztach zostawię, bo są już zarezerwowane lub opłacone: ${list(keepCost.map(i => i.title))}. Usuń je ręcznie, jeśli z nich rezygnujesz.</span>` : ''}
+      </div>` : ''}
     ${r.bookings.length ? `<fieldset><legend>Z listy rezerwacji</legend>
       ${r.bookings.map((b, i) => `<label class="check" style="align-items:flex-start"><input type="checkbox" name="b" value="${i}"${b.exists ? '' : ' checked'}> <span>${catOf(b.cat).ico} ${esc(b.name)}<br><small class="muted">${esc([b.date ? fmtDate(b.date) + (b.endDate ? ' – ' + fmtDate(b.endDate) : '') : b.dayIndex ? 'dzień ' + b.dayIndex : '', b.amount ? '≈ ' + fmt(b.amount, b.cur || 'USD', 0) : 'cena nieznana', b.exists ? 'już jest w wyjeździe' : b.reserved ? 'zarezerwowane → do kosztów' : '→ do zarezerwowania'].filter(Boolean).join(', '))}</small></span></label>`).join('')}
     </fieldset>` : ''}
@@ -2461,18 +2475,22 @@ function applyPdf(t, fd) {
   const dates = datesOf(t);
   const dateFor = (i, d) => d && dates.includes(d) ? d : dates[i] || '';
   let n = 0, b = 0;
+  const keyOf = e => normName(e.text) + '|' + (e.role || '');
+  const replace = !!fd.get('replace'), carry = {};
+  if (replace) {
+    // Tripomatic is the source of truth: drop every imported point, remember statuses to carry over
+    (t.days || []).forEach(day => {
+      (day.entries || []).filter(e => e.place || e.role).forEach(e => { (carry[keyOf(e)] ||= []).push({book:e.book, itemId:e.itemId}); removeFrom(day.entries, e.id); });
+      touch(day);
+    });
+  }
   r.days.forEach((d, i) => {
     const date = dateFor(i, d.date); if (!date) return;
     let day = (t.days ||= []).find(x => x.date === date);
     if (!day) { day = {id:uid(), date, title:'', entries:[]}; t.days.push(day); }
     day.entries ||= [];
-    if (fd.get('titles') && d.title && !day.title) day.title = d.title;
+    if (fd.get('titles') && d.title && (!day.title || replace)) day.title = d.title;
     if (fd.get('plan') || fd.get('hotels') || fd.get('moves')) {
-      const keyOf = e => normName(e.text) + '|' + (e.role || '');
-      const carry = {};
-      if (fd.get('replace')) {
-        day.entries.filter(e => e.place || e.role).forEach(e => { carry[keyOf(e)] = {book:e.book, itemId:e.itemId}; removeFrom(day.entries, e.id); });
-      }
       const have = new Set(day.entries.map(keyOf));
       const stops = d.places.map((p, j) => p.type === 'move' ? -1 : j).filter(j => j >= 0);
       d.places.forEach((p, j) => {
@@ -2496,11 +2514,17 @@ function applyPdf(t, fd) {
           e = {time:p.time || '', text:p.name, note, lat:c?.lat, lon:c?.lon, place:true, book:p.reserved ? 'topay' : undefined};
         }
         const k = keyOf(e); if (have.has(k)) return; have.add(k);
-        if (carry[k]) { if (carry[k].book) e.book = carry[k].book; if (carry[k].itemId !== undefined) e.itemId = carry[k].itemId; }
+        const c = carry[k]?.shift();
+        if (c) {
+          if (c.book) e.book = c.book;
+          if (c.itemId !== undefined) e.itemId = c.itemId;
+          const it = c.itemId && (t.items || []).find(x => x.id === c.itemId);
+          if (it && !it.endDate && it.date && it.date !== day.date && !e.role) { it.date = day.date; touch(it); }
+        }
         day.entries.push(touch({id:uid(), ...e}));
         n++;
       });
-      if (fd.get('replace')) day.entries.sort((a, b) => (a.place || a.role ? 0 : 1) - (b.place || b.role ? 0 : 1));
+      if (replace) day.entries.sort((a, b) => (a.place || a.role ? 0 : 1) - (b.place || b.role ? 0 : 1));
     }
     touch(day);
   });
@@ -2508,7 +2532,7 @@ function applyPdf(t, fd) {
     const x = r.bookings[i]; if (!x) return;
     const di = x.dayIndex ? x.dayIndex - 1 : -1;
     const date = x.date ? (dates.includes(x.date) ? x.date : x.date) : di >= 0 ? dateFor(di, r.days[di]?.date) : '';
-    const base = {id:uid(), c:now() + k, category:x.cat, title:x.name, amount:x.amount || '', currency:x.cur || t.currency || 'PLN', unit:'total', date, endDate:x.endDate || '', splitAmong:[], paidBy:'', link:'', who:''};
+    const base = {id:uid(), c:now() + k, src:'tripomatic', category:x.cat, title:x.name, amount:x.amount || '', currency:x.cur || t.currency || 'PLN', unit:'total', date, endDate:x.endDate || '', splitAmong:[], paidBy:'', link:'', who:''};
     const item = touch(x.reserved
       ? {...base, kind:'cost', status:'todo', amount:x.amount || 0, note:'Zarezerwowane w Tripomatic. Uzupełnij cenę i szczegóły rezerwacji.'}
       : {...base, kind:'tobook', bookBy:'', note:'Z planu Tripomatic.'});
@@ -2527,7 +2551,12 @@ function applyPdf(t, fd) {
     const it = (t.items || []).find(i => i.category === 'transport' && !isOpt(i) && i.date === d.date && !used.has(i.id));
     if (it) { e.itemId = it.id; touch(e); touch(d); }
   }));
-  return {n, b};
+  let tbGone = 0;
+  if (replace) {
+    const linked = new Set((t.days || []).flatMap(d => (d.entries || []).map(e => e.itemId).filter(Boolean)));
+    (UI.pdfGone?.tb || []).forEach(id => { const it = (t.items || []).find(x => x.id === id); if (it && isTB(it) && !linked.has(id)) { removeFrom(t.items, id); tbGone++; } });
+  }
+  return {n, b, gone:replace ? UI.pdfGone?.count || 0 : 0, tbGone};
 }
 
 /* booking status of plan entries, linked with the "do zarezerwowania" list */
@@ -2557,7 +2586,7 @@ function setEntryBook(t, date, id, st) {
   if (!e) return;
   let it = linkedItem(t, day, e);
   const g = guessCat(e.text), cat = e.role === 'move' ? 'transport' : /^hotel-/.test(e.role || '') ? 'stay' : g === 'other' ? 'attractions' : g;
-  const newItem = kind => touch({id:uid(), c:now(), kind, title:e.text, category:cat, amount:'', currency:t.currency || 'PLN', unit:'total', date, bookBy:'', who:'', link:'', note:'Z planu dnia.', splitAmong:[], paidBy:'', status:'todo'});
+  const newItem = kind => touch({id:uid(), c:now(), kind, src:'plan', title:e.text, category:cat, amount:'', currency:t.currency || 'PLN', unit:'total', date, bookBy:'', who:'', link:'', note:'Z planu dnia.', splitAmong:[], paidBy:'', status:'todo'});
   if (st === 'tobook') {
     if (!it) { it = newItem('tobook'); (t.items ||= []).push(it); toast('Dodano do listy „Do zarezerwowania” w kosztach'); }
     else if (isCost(it)) { it.kind = 'tobook'; touch(it); }
@@ -3000,7 +3029,7 @@ document.addEventListener('submit', async e => {
     e.preventDefault();
     const t = getTrip(f.dataset.trip), res = applyPdf(t, new FormData(f));
     closeDlg(); commit(); refreshRates();
-    return toast(`Dodano do planu: ${res.n} ${plural(res.n, 'punkt', 'punkty', 'punktów')}${res.b ? `, rezerwacje: ${res.b}` : ''}`);
+    return toast(`Plan: ${res.n} ${plural(res.n, 'punkt', 'punkty', 'punktów')}${res.gone ? `, usunięto ${res.gone} ${plural(res.gone, 'miejsce', 'miejsca', 'miejsc')}` : ''}${res.tbGone ? `, z listy do zarezerwowania −${res.tbGone}` : ''}${res.b ? `, nowe rezerwacje: ${res.b}` : ''}`);
   }
   if (f.id === 'f-places') {
     e.preventDefault();
