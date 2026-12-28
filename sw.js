@@ -1,7 +1,7 @@
 // Service worker: aplikacja otwiera się bez internetu.
 // Strona i pliki aplikacji: najpierw sieć (żeby szybko dostać nową wersję), przy braku sieci kopia z pamięci.
 // Czcionki i biblioteka do arkuszy: najpierw pamięć. Zapytania do GitHuba i kursów walut zawsze idą do sieci.
-const CACHE = 'wycieczki-v7';
+const CACHE = 'wycieczki-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  if (/^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)$/.test(url.hostname)) {
+  if (/^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)$/.test(url.hostname)) {
     e.respondWith(
       caches.match(req).then(m => m || fetch(req).then(res => {
         if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
