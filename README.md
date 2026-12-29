@@ -8,7 +8,8 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 - **Planowanie**: zakładka Info, plan dni, checklista z podziałem na osoby, rozliczenie między osobami.
 - **Ekran „Dziś”**: w trakcie wyjazdu aplikacja otwiera się na bieżącym dniu (plan, nocleg z nawigacją, rezerwacje, dokumenty, wydatki, przelicznik).
 - **Wklejanie potwierdzeń**: tekst maila z rezerwacją zamienia się w wypełniony formularz (analiza lokalna, nic nie jest wysyłane).
-- **Import z Tripomatic**: miejsca z eksportu KML/GPX trafiają do planu dni, z linkami do map i trasą dnia.
+- **Import z Tripomatic**: plan z eksportu PDF (albo KML/GPX) trafia do planu dni – z godzinami, opisami, hotelami, przejazdami, linkami do map i stron atrakcji, statusami rezerwacji i linkiem do planu w Tripomatic. Ponowny import aktualizuje plan.
+- **Udostępnianie na Androidzie**: po zainstalowaniu aplikacji można udostępnić do niej PDF z Tripomatic, zdjęcie biletu albo treść maila z rezerwacją.
 - **Zadania przed wyjazdem**: typowe sprawy z terminami liczonymi od daty wyjazdu i lotów, widoczne na stronie głównej i w kalendarzu.
 - **Dokumenty**: zdjęcia i PDF-y biletów przy rezerwacjach, dostępne offline. Opcjonalnie synchronizowane przez prywatne repozytorium GitHub, szyfrowane na urządzeniu (AES-256, osobny klucz dla każdego pliku).
 - **Bagaż**: limity i dopłaty przy lotach, przypomnienie w zakładce Pakowanie.
