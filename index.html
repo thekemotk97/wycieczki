@@ -913,13 +913,28 @@ async function sync(manual = false, o = {}) {
       saveCfg();
     } else if (res?.enc && res.salt) CFG.encSalt = res.salt;
     const remote = res?.data;
+    // access to the documents repo travels only inside the encrypted gist, never in local data or backups
+    const remoteSecrets = remote?.secrets || null;
+    if (remote) delete remote.secrets;
+    if (remoteSecrets && res.enc) {
+      CFG.seenSecrets = remoteSecrets;
+      if (!CFG.docsOptOut && remoteSecrets.docsToken && remoteSecrets.docsRepo && (!CFG.docsToken || (remoteSecrets.u || 0) > (CFG.docsU || 0))) {
+        const fresh = !CFG.docsToken;
+        Object.assign(CFG, {docsToken:remoteSecrets.docsToken, docsRepo:remoteSecrets.docsRepo, docsU:remoteSecrets.u || now()});
+        saveCfg();
+        if (fresh) { toast('Dokumenty w chmurze połączyły się automatycznie'); DL_FAIL.clear(); setTimeout(() => DB.trips.forEach(t => ensureDocsCached(t)), 0); }
+      }
+    }
     const before = JSON.stringify(DB);
     if (remote) DB = mergeDB(DB, remote);
     const after = JSON.stringify(DB), snapAt = now();
     if (after !== before) { saveLocal(); if (!dlg.open) render(); }
     const wantEnc = !!CFG.pass;
-    if (!remote || o.newPass !== undefined || res.enc !== wantEnc || after !== JSON.stringify(mergeDB(remote, remote))) {
-      const content = wantEnc ? await encryptStr(after) : after;
+    const secrets = !wantEnc ? null : CFG.docsToken && CFG.docsRepo ? {docsToken:CFG.docsToken, docsRepo:CFG.docsRepo, u:CFG.docsU || 1} : (remoteSecrets || CFG.seenSecrets || null);
+    const secretsChanged = wantEnc && JSON.stringify(secrets) !== JSON.stringify(res?.enc ? remoteSecrets : null);
+    if (!remote || o.newPass !== undefined || res.enc !== wantEnc || secretsChanged || after !== JSON.stringify(mergeDB(remote, remote))) {
+      const content = wantEnc ? await encryptStr(secrets ? JSON.stringify({...JSON.parse(after), secrets}) : after) : after;
+      if (!wantEnc) delete CFG.seenSecrets;
       await gh('/gists/' + CFG.gistId, {method:'PATCH', body:JSON.stringify({files:{[FILE]:{content}}})});
     }
     CFG.lastSync = now(); CFG.lastError = ''; if (CFG.pendingAt && CFG.pendingAt <= snapAt) CFG.pendingAt = 0; saveCfg();
@@ -1110,6 +1125,11 @@ async function removeDocs(t, pred) {
     if (m.path && m.sha && docsCloud()) ghDocs('/contents/' + m.path, {method:'DELETE', body:JSON.stringify({message:'Usunięto dokument', sha:m.sha})}).catch(() => {});
   }
   await deleteDocs(d => d.tripId === t?.id && pred(d));
+}
+function docsNote(intro) {
+  return docsCloud()
+    ? `${intro} Pliki są szyfrowane i synchronizowane z Twoimi pozostałymi urządzeniami przez prywatne repozytorium. Kopia zostaje też na telefonie, więc działają bez internetu.`
+    : `${intro} Na razie pliki są tylko na tym urządzeniu i działają bez internetu. Żeby mieć je też na innych urządzeniach, połącz „Dokumenty w chmurze” w Ustawieniach.`;
 }
 function docsBlock(tripId, itemId = '') {
   const list = docsFor(tripId, itemId);
@@ -1566,7 +1586,7 @@ function tabInfo(t) {
   }).join('');
   return `<div class="toolbar"><p class="small-note" style="max-width:60ch">Wszystkie rezerwacje w jednym miejscu, ułożone po kolei. Strona działa też bez internetu, jeśli aplikacja jest zainstalowana na telefonie.</p><div class="actions"><button class="btn small" data-act="export-ics">Do kalendarza (.ics)</button></div></div>
     ${t.notes ? `<section class="card" style="margin-bottom:14px"><h3>Notatki do wyjazdu</h3><p style="margin:0;white-space:pre-wrap">${esc(t.notes)}</p></section>` : ''}
-    <section class="card" style="margin-bottom:14px"><h3>Dokumenty wyjazdu na tym telefonie</h3><p class="small-note" style="margin-bottom:10px">Np. skan dowodu, polisa, bilety na wydarzenia. Zostają tylko na tym urządzeniu i działają offline. Dokumenty do konkretnej rezerwacji dodasz w jej edycji.</p>${docsBlock(t.id, '')}</section>
+    <section class="card" style="margin-bottom:14px"><h3>Dokumenty wyjazdu</h3><p class="small-note" style="margin-bottom:10px">${docsNote('Np. skan dowodu, polisa, bilety na wydarzenia.')} Dokumenty do konkretnej rezerwacji dodasz w jej edycji.</p>${docsBlock(t.id, '')}</section>
     ${cards ? `<div class="info-grid">${cards}</div>` : `<section class="empty"><h2>Brak szczegółów rezerwacji</h2><p>Uzupełnij w kosztach numer rezerwacji, adres albo godziny, a pojawią się tutaj w kolejności wyjazdu.</p></section>`}
     <p class="small-note" style="margin-top:14px">Numer alarmowy w całej Unii Europejskiej: <b>112</b>.</p>`;
 }
@@ -1874,6 +1894,9 @@ function viewSettings() {
           <label>Repozytorium<input name="repo" autocomplete="off" value="${esc(CFG.login ? CFG.login + '/wycieczki-dokumenty' : '')}" placeholder="login/wycieczki-dokumenty" required></label>
           <div class="actions"><button class="btn primary">Połącz dokumenty</button></div>
         </form>`}
+      <p class="note ${CFG.pass ? 'info' : 'warn'}" style="margin:12px 0 0">${CFG.pass
+        ? (docsCloud() ? '🔒 Dostęp do dokumentów przechodzi automatycznie na Twoje pozostałe urządzenia przez zaszyfrowany gist. Nie musisz nic wpisywać na drugim telefonie.' : '🔒 Gist jest zaszyfrowany: gdy połączysz dokumenty na jednym urządzeniu, pozostałe dostaną dostęp same przy najbliższej synchronizacji.')
+        : 'Włącz szyfrowanie gista hasłem, a dostęp do dokumentów przejdzie na pozostałe urządzenia sam. Bez szyfrowania token nie trafia do gista, więc wpisz go ręcznie na każdym urządzeniu albo użyj kodu dla rodziny.'}</p>
       <p class="small-note" style="margin-top:10px">Każdy plik jest szyfrowany na telefonie własnym kluczem, zanim trafi na GitHuba. Klucze są w danych wyjazdu, więc przy włączonym szyfrowaniu gista nikt bez hasła ich nie odczyta. Token działa tylko w tym jednym repozytorium i jest w „kodzie dla rodziny”.</p>
     </section>` : ''}
     <section class="card">
@@ -2021,7 +2044,7 @@ function itemForm(t, it, pre = {}) {
       </div>
     </fieldset>
 
-    ${!isNew && kind !== 'option' ? `<fieldset><legend>Dokumenty na tym telefonie</legend><p class="small-note">Bilety, karty pokładowe, potwierdzenia. Pliki zostają tylko na tym urządzeniu, nie trafiają do gista i działają bez internetu.</p>${docsBlock(t.id, src.id)}</fieldset>` : ''}
+    ${!isNew && kind !== 'option' ? `<fieldset><legend>Dokumenty</legend><p class="small-note">${docsNote('Bilety, karty pokładowe, potwierdzenia.')}</p>${docsBlock(t.id, src.id)}</fieldset>` : ''}
     <div class="only-opt">
       ${(src.prices || []).length ? `<div class="small-note" style="margin-bottom:6px">Historia ceny</div><ul class="hist">${src.prices.map(p => `<li>${fmtDate(p.d)}: ${esc(numStr(p.a))}</li>`).join('')}</ul>` : ''}
       <label class="check" style="margin-top:8px"><input type="checkbox" name="priceCheck"> Zapisz dzisiejszą cenę w historii, nawet jeśli się nie zmieniła</label>
@@ -3040,7 +3063,7 @@ document.addEventListener('click', async e => {
       commit(); toast(n ? `Wysyłam dokumenty: ${n}` : 'Wszystkie dokumenty są już zsynchronizowane'); uploadPending(); break;
     }
     case 'docs-pull': { el.disabled = true; let n = 0; DL_FAIL.clear(); for (const t of DB.trips) n += await ensureDocsCached(t); el.disabled = false; toast(n ? `Pobrano dokumenty: ${n}` : 'Wszystkie dokumenty są już na tym telefonie'); break; }
-    case 'docs-off': if (await ask('Odłączyć dokumenty w chmurze na tym urządzeniu? Pliki zostaną w repozytorium i na telefonie.', 'Odłącz')) { delete CFG.docsToken; delete CFG.docsRepo; saveCfg(); render(); } break;
+    case 'docs-off': if (await ask('Odłączyć dokumenty w chmurze na tym urządzeniu? Pliki zostaną w repozytorium i na telefonie.', 'Odłącz')) { delete CFG.docsToken; delete CFG.docsRepo; delete CFG.docsU; CFG.docsOptOut = true; saveCfg(); render(); toast('Odłączono na tym urządzeniu. Pozostałe urządzenia zachowują dostęp.'); } break;
     case 'del-doc': { const f = findDoc(el.dataset.id); if (f && await ask(f.d.meta ? 'Usunąć ten plik na wszystkich urządzeniach?' : 'Usunąć ten plik z telefonu?')) { await removeDocs(f.t, d => d.id === el.dataset.id); commit(); toast('Usunięto plik'); } break; }
     case 'todo-suggest': {
       t.todos ||= [];
@@ -3282,7 +3305,7 @@ document.addEventListener('submit', async e => {
       const info = await ghDocs('', {}, false, token, repo);
       if (!info.private) throw new Error('To repozytorium jest publiczne. Ustaw je jako prywatne (Settings → Danger Zone → Change visibility).');
       if (info.permissions && !info.permissions.push) throw new Error('Token nie ma prawa zapisu (Contents: Read and write)');
-      CFG.docsToken = token; CFG.docsRepo = info.full_name; saveCfg();
+      CFG.docsToken = token; CFG.docsRepo = info.full_name; CFG.docsU = now(); CFG.docsOptOut = false; saveCfg(); scheduleSync();
       toast('Dokumenty połączone'); render(); uploadPending(); DL_FAIL.clear(); DB.trips.forEach(t => ensureDocsCached(t));
     } catch (err) { btn.disabled = false; toast(err.message); }
   } else if (kind === 'pass') {
