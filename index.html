@@ -13,7 +13,7 @@
 <meta name="author" content="Tomasz Krępa">
 <meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
 <meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C+X7JICC2VpggtQtcUkvfaKTgPAgtKSVjt/TnHf+YmI=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jibepSdrEx3+ORrxOgxkLFWM/dZAkgIJvL88IP0H7b4=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zwiedzajka">
 <title>Zwiedzajka – planer i kosztorys wyjazdów</title>
@@ -442,6 +442,42 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .book-sel.bk-paid{background:var(--ok-weak);color:var(--ok);border-color:transparent}
 @media (max-width:560px){.entries li{grid-template-columns:48px 1fr auto}.entries li .book-sel{grid-column:2;justify-self:start}}
 
+/* comparing destinations */
+.ideas{margin:18px 0}
+.ideas-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.ideas-tbl tbody tr{cursor:pointer}
+.ideas-tbl tbody tr:hover{background:var(--field)}
+.ideas-tbl td small{display:block;color:var(--muted);font-size:.78rem;font-weight:400}
+.ideas-tbl tr.best td{background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.best-tag{display:inline-block;background:var(--ok-weak);color:var(--ok);font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:99px;vertical-align:2px}
+.idea-line{display:grid;grid-template-columns:1.2fr 1.6fr .9fr .8fr 1.3fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.idea-sum{margin:8px 0 0;font-size:.9rem}
+.ideas-cards{display:none}
+.idea-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:8px;cursor:pointer}
+.idea-card.best{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.ic-top{display:flex;align-items:center;gap:8px}.ic-top>b{font-size:1.02rem}
+.ic-pp{margin-left:auto;display:grid;text-align:right}.ic-pp small{color:var(--muted);font-size:.72rem}
+.ic-meta{margin:4px 0 0;color:var(--muted);font-size:.82rem}
+.idea-card .btn{margin-top:8px}
+@media (max-width:700px){.ideas .tbl-wrap{display:none}.ideas-cards{display:block}.ideas-head{flex-direction:column}}
+@media (max-width:640px){.idea-line{grid-template-columns:1fr 1fr;padding:8px;border:1px solid var(--line);border-radius:12px}.idea-line [name=label]{grid-column:1/-1;order:-1}.idea-line .icon-btn{justify-self:end}}
+
+/* action sheet */
+.sheet-list{display:grid;gap:2px}
+.sheet-list>button,.sheet-list>a{display:block;width:100%;text-align:left;border:0;background:none;padding:12px;border-radius:10px;font:inherit;color:var(--ink);text-decoration:none;cursor:pointer}
+.sheet-list>button:hover,.sheet-list>a:hover{background:var(--field)}
+.sheet-list .danger{color:var(--coral)}
+/* slim trip bar */
+.tripbar{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.tb-back{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;text-decoration:none;color:var(--sea-ink);font-size:1.4rem;line-height:1;background:var(--field)}
+.tb-main{flex:1;min-width:0;display:grid}
+.tb-main b{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-main span{color:var(--muted);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-money{display:grid;text-align:right;flex:none}
+.tb-money b{font-size:1rem}.tb-money small{color:var(--muted);font-size:.75rem}
+.att-btn{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--sun);background:var(--sun-weak);color:var(--ink);border-radius:99px;padding:5px 10px;font:inherit;font-weight:700;font-size:.88rem;cursor:pointer}
+.att-list li span{font-size:.92rem}
+
 /* weather, print */
 .app-foot{text-align:center;color:var(--muted);font-size:.8rem;margin:24px 0 8px;line-height:1.6}
 .day-wx{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px;color:var(--muted);font-size:.88rem}
@@ -533,7 +569,6 @@ details.menu>summary::-webkit-details-marker{display:none}
   nav.tabs{display:none}
   .tab-body{padding-bottom:76px}
   #toast,#progress{bottom:calc(76px + env(safe-area-inset-bottom))}
-  .pass-actions details.menu .menu-body{left:0;right:auto}
   .day-head{grid-template-columns:34px 1fr auto 16px;padding:12px}
   .day-sum span:first-child{display:none}
 }
@@ -958,7 +993,7 @@ function trend(it) {
 }
 
 /* ========== merge (record-level, last write wins + tombstones) ========== */
-const ARR = ['trips','items','people','days','entries','checklist','settlements','todos','docs'];
+const ARR = ['trips','items','people','days','entries','checklist','settlements','todos','docs','lines'];
 function mergeRec(a, b, del) {
   const n = (b.u || 0) > (a.u || 0) ? b : a;
   const o = {...n};
@@ -976,6 +1011,7 @@ function mergeDB(L, R) {
   for (const [k, v] of Object.entries(L.del || {})) del[k] = Math.max(del[k] || 0, v);
   const o = {...R, ...L, app:'organizer-wycieczek', v:1, del, trips:mergeArr(L.trips, R.trips || [], del)};
   if (L.templates || R.templates) o.templates = mergeArr(L.templates || [], R.templates || [], del);
+  if (L.ideas || R.ideas) o.ideas = mergeArr(L.ideas || [], R.ideas || [], del);
   return o;
 }
 
@@ -1487,6 +1523,7 @@ const fileName = s => (s || 'wyjazd').replace(/[\\/:*?"<>|]/g, ' ').trim();
 /* ========== routing & render ========== */
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 function render() {
+  MENU_SEQ = 0; for (const k in MENUS) delete MENUS[k];
   const r = route();
   let html;
   if (r[0] === 't' && getTrip(r[1])) html = viewTrip(getTrip(r[1]), r[2] || 'koszty');
@@ -1508,6 +1545,91 @@ function render() {
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/udostepnione')) return receiveShared(); render(); window.scrollTo(0, 0); });
 
 /* ========== views: home ========== */
+/* ========== comparing destinations before planning a trip ========== */
+const IDEA_CATS = ['flights', 'stay', 'transport', 'food', 'attractions', 'other'];
+const IDEA_UNITS = [['total', 'za całość'], ['person', 'za osobę'], ['night', 'za noc'], ['personNight', 'za osobę za noc'], ['day', 'za dzień'], ['personDay', 'za osobę za dzień']];
+function ideaLineTotal(idea, l) {
+  const n = Math.max(0, +idea.nights || 0), d = n + 1, p = Math.max(1, +idea.persons || 1);
+  return parseNum(l.amount) * ({total:1, person:p, night:n, personNight:p * n, day:d, personDay:p * d}[l.unit || 'total'] ?? 1);
+}
+function ideaCalc(idea) {
+  let pln = 0, missing = false; const byCat = {};
+  for (const l of idea.lines || []) {
+    const v = ideaLineTotal(idea, l); if (!v) continue;
+    const r = rateOf(l.currency || 'PLN'); if (r == null) { missing = true; continue; }
+    pln += v * r; byCat[l.cat] = (byCat[l.cat] || 0) + v * r;
+  }
+  const p = Math.max(1, +idea.persons || 1), d = Math.max(0, +idea.nights || 0) + 1;
+  return {pln, perPerson:pln / p, perPersonDay:pln / p / d, byCat, missing};
+}
+function ideasCard() {
+  const list = DB.ideas || [];
+  const need = [...new Set(list.flatMap(i => (i.lines || []).map(l => l.currency || 'PLN')))].filter(c => rateOf(c) == null && !(UI.rateTried ||= new Set()).has(c));
+  if (need.length && navigator.onLine) { need.forEach(c => UI.rateTried.add(c)); setTimeout(() => Promise.all(need.map(c => ensureRate(c).catch(() => {}))).then(() => render()), 0); }
+  const rows = list.map(i => ({i, c:ideaCalc(i)})).sort((a, b) => (a.c.pln ? a.c.perPerson : 1e12) - (b.c.pln ? b.c.perPerson : 1e12));
+  const best = rows.length > 1 && rows[0].c.pln && !rows[0].c.missing ? rows[0].i : null;
+  return `<section class="card ideas">
+    <div class="ideas-head"><div><h3>Gdzie jechać? Porównanie kierunków</h3><p class="small-note" style="margin:2px 0 0">Wpisz szacunkowe ceny lotów i noclegów dla kilku miejsc i zobacz, który wyjazd wychodzi najtaniej, zanim zaczniesz planować.</p></div><button class="btn small primary" data-act="idea-new">+ Kierunek</button></div>
+    ${rows.length ? `<div class="tbl-wrap"><table class="tbl ideas-tbl"><thead><tr><th>Kierunek</th><th>✈️ Loty</th><th>🛏️ Nocleg</th><th>Reszta</th><th>Razem</th><th>Na osobę</th><th></th></tr></thead><tbody>
+      ${rows.map(({i, c}) => `<tr class="${best === i ? 'best' : ''}" data-act="idea-edit" data-id="${i.id}">
+        <td><b>${esc(i.emoji || '📍')} ${esc(i.name)}</b>${best === i ? ' <span class="best-tag">najtaniej</span>' : ''}<small>${+i.nights || 0} ${plural(+i.nights || 0, 'noc', 'noce', 'nocy')} · ${+i.persons || 1} os.${i.when ? ' · ' + esc(i.when) : ''}</small></td>
+        <td>${fmt0(c.byCat.flights || 0)}</td><td>${fmt0(c.byCat.stay || 0)}</td><td>${fmt0(c.pln - (c.byCat.flights || 0) - (c.byCat.stay || 0))}</td>
+        <td><b>${fmt0(c.pln)}</b>${c.missing ? '<small>brak kursu waluty</small>' : ''}</td><td><b>${fmt0(c.perPerson)}</b><small>${fmt0(c.perPersonDay)} / dzień</small></td>
+        <td>${i.tripId && getTrip(i.tripId) ? `<a class="btn small" href="#/t/${i.tripId}/koszty">Otwórz wyjazd</a>` : `<button class="btn small" data-act="idea-plan" data-id="${i.id}">Zaplanuj</button>`}</td>
+      </tr>`).join('')}</tbody></table></div>
+    <div class="ideas-cards">${rows.map(({i, c}) => `<div class="idea-card${best === i ? ' best' : ''}" data-act="idea-edit" data-id="${i.id}">
+      <div class="ic-top"><b>${esc(i.emoji || '📍')} ${esc(i.name)}</b>${best === i ? '<span class="best-tag">najtaniej</span>' : ''}<span class="ic-pp"><b>${fmt0(c.perPerson)}</b><small>na osobę</small></span></div>
+      <p class="ic-meta">${+i.nights || 0} ${plural(+i.nights || 0, 'noc', 'noce', 'nocy')} · ${+i.persons || 1} os.${i.when ? ' · ' + esc(i.when) : ''} · razem ${fmt0(c.pln)}${c.missing ? ' (brak kursu)' : ''}</p>
+      <p class="ic-meta">✈️ ${fmt0(c.byCat.flights || 0)} · 🛏️ ${fmt0(c.byCat.stay || 0)} · reszta ${fmt0(c.pln - (c.byCat.flights || 0) - (c.byCat.stay || 0))}</p>
+      ${i.tripId && getTrip(i.tripId) ? `<a class="btn small" href="#/t/${i.tripId}/koszty">Otwórz wyjazd</a>` : `<button class="btn small" data-act="idea-plan" data-id="${i.id}">Zaplanuj ten wyjazd</button>`}
+    </div>`).join('')}</div>` : ''}
+  </section>`;
+}
+const ideaRow = (l = {}) => `<div class="idea-line" data-lid="${esc(l.id || '')}">
+  <select name="cat" aria-label="Kategoria">${opts(IDEA_CATS.map(k => [k, catOf(k).ico + ' ' + catOf(k).name]), l.cat || 'other')}</select>
+  <input name="label" value="${esc(l.label || '')}" placeholder="Opis, np. lot Ryanair" aria-label="Opis">
+  <input name="amount" value="${esc(l.amount ?? '')}" inputmode="decimal" placeholder="Kwota" aria-label="Kwota">
+  <select name="currency" aria-label="Waluta">${opts(CURS.map(c => [c, c]), l.currency || 'PLN')}</select>
+  <select name="unit" aria-label="Za co">${opts(IDEA_UNITS, l.unit || 'total')}</select>
+  <button type="button" class="icon-btn" data-act="idea-line-del" aria-label="Usuń pozycję">✕</button>
+</div>`;
+function ideaDlg(idea) {
+  const isNew = !idea;
+  const i = idea || {name:'', nights:4, persons:2, when:'', note:'', lines:[{cat:'flights', label:'Loty', currency:'PLN', unit:'person'}, {cat:'stay', label:'Nocleg', currency:'PLN', unit:'night'}, {cat:'food', label:'Jedzenie i drobne wydatki', currency:'PLN', unit:'personDay'}]};
+  openDlg(`<form method="dialog" class="form" id="f-idea" data-id="${esc(i.id || '')}">
+    <div class="dlg-head"><h2>${isNew ? 'Nowy kierunek' : esc(i.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <div class="grid2"><label>Dokąd<input name="name" value="${esc(i.name)}" placeholder="np. Ateny" required></label><label>Kiedy (opcjonalnie)<input name="when" value="${esc(i.when || '')}" placeholder="np. maj 2027"></label></div>
+    <div class="grid2"><label>Liczba nocy<input name="nights" type="number" min="0" value="${esc(i.nights ?? 4)}"></label><label>Liczba osób<input name="persons" type="number" min="1" value="${esc(i.persons ?? 2)}"></label></div>
+    <fieldset><legend>Szacunkowe koszty</legend>
+      <div id="idea-lines">${(i.lines || []).map(ideaRow).join('')}</div>
+      <div class="actions"><button type="button" class="btn small" data-act="idea-line-add">+ Dodaj pozycję</button></div>
+      <p class="idea-sum" id="idea-sum"></p>
+    </fieldset>
+    <label>Notatka, linki do ofert<textarea name="note" rows="2">${esc(i.note || '')}</textarea></label>
+    <div class="dlg-foot">${isNew ? '' : '<button type="button" class="btn danger ghost" data-act="idea-del">Usuń</button>'}<span class="grow"></span><button type="button" class="btn ghost" data-act="close-dlg">Anuluj</button><button class="btn primary">Zapisz</button></div>
+  </form>`, () => ideaSum());
+}
+function ideaFromForm(f) {
+  return {name:f.name.value.trim(), when:f.when.value.trim(), nights:Math.max(0, parseInt(f.nights.value) || 0), persons:Math.max(1, parseInt(f.persons.value) || 1), note:f.note.value,
+    lines:$$('.idea-line', f).map(r => ({id:r.dataset.lid, cat:r.querySelector('[name=cat]').value, label:r.querySelector('[name=label]').value.trim(), amount:parseNum(r.querySelector('[name=amount]').value) || '', currency:r.querySelector('[name=currency]').value, unit:r.querySelector('[name=unit]').value}))};
+}
+function ideaSum() {
+  const f = $('#f-idea'); if (!f) return;
+  const tmp = ideaFromForm(f), c = ideaCalc(tmp);
+  const need = [...new Set(tmp.lines.map(l => l.currency))].filter(cur => rateOf(cur) == null);
+  if (need.length && navigator.onLine) Promise.all(need.map(cur => ensureRate(cur).catch(() => {}))).then(() => { if (need.some(cur => rateOf(cur) != null)) ideaSum(); });
+  $('#idea-sum').innerHTML = c.pln ? `Razem <b>≈ ${fmt0(c.pln)}</b> · na osobę <b>${fmt0(c.perPerson)}</b> · ${fmt0(c.perPersonDay)} na osobę dziennie${c.missing ? ' (część pozycji bez kursu waluty)' : ''}` : 'Wpisz kwoty, a policzę koszt całego wyjazdu.';
+}
+function planFromIdea(idea) {
+  const curs = {}; (idea.lines || []).forEach(l => { if (l.currency !== 'PLN') curs[l.currency] = (curs[l.currency] || 0) + 1; });
+  const cur = Object.entries(curs).sort((a, b) => b[1] - a[1])[0]?.[0] || 'PLN';
+  const t = touch({id:uid(), c:now(), name:idea.name, emoji:idea.emoji || '', destination:idea.name, start:'', end:'', currency:cur, persons:+idea.persons || 1, notes:idea.note || '',
+    items:(idea.lines || []).filter(l => parseNum(l.amount)).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', note:`Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).`, bookBy:'', who:'', link:'', splitAmong:[], paidBy:''})),
+    people:[], days:[], checklist:[], settlements:[], todos:[]});
+  DB.trips.push(t); idea.tripId = t.id; touch(idea); commit();
+  location.hash = `#/t/${t.id}/koszty`;
+  toast('Utworzono wyjazd. Szacunki są na liście „Do zarezerwowania”. Ustaw daty w „Edytuj wyjazd”.');
+}
 function viewHome() {
   const today = localDate();
   const trips = [...DB.trips].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
@@ -1521,7 +1643,8 @@ function viewHome() {
       <h2>Zaplanuj pierwszy wyjazd</h2>
       <p>Zacznij od pomysłu: dodaj kilka opcji lotów i noclegów, a zobaczysz orientacyjny koszt. Możesz też wczytać swój arkusz albo połączyć się z gistem, w którym rodzina ma już wyjazdy.</p>
       <div class="actions"><button class="btn primary" data-act="new-trip">Nowy wyjazd</button><button class="btn" data-act="pick-xlsx">Importuj arkusz .xlsx</button><a class="btn" href="#/ustawienia">Połącz synchronizację</a></div>
-    </section>`;
+    </section>
+    ${ideasCard()}`;
   return `
     <div class="home-head"><div><h1>Wyjazdy</h1>${nextTripLine(upcoming)}</div><div class="actions">
       ${trips.length > 1 ? '<button class="btn" data-act="compare-pick">Porównaj</button>' : ''}
@@ -1532,6 +1655,7 @@ function viewHome() {
     ${agenda()}
     ${upcoming.length ? `<div class="trip-grid">${upcoming.map(tripCard).join('')}</div>` : (ideas.length ? '' : '<p class="muted">Brak zaplanowanych wyjazdów.</p>')}
     ${ideas.length ? `<h2 class="sub">Pomysły</h2><div class="trip-grid">${ideas.map(tripCard).join('')}</div>` : ''}
+    ${ideasCard()}
     ${past.length ? `<h2 class="sub">Minione</h2><div class="trip-grid past">${past.map(tripCard).join('')}</div>` : ''}`;
 }
 function agenda() {
@@ -1685,16 +1809,21 @@ function moreSheet(t) {
     <div class="dlg-head"><h2>${esc(t.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <div class="sheet-grid">${[['podsumowanie', '📊', 'Podsumowanie'], ['info', 'ℹ️', 'Info i dokumenty'], ['zadania', '✅', 'Przygotowania'], ['rozliczenie', '🤝', 'Rozliczenie'], ['opcje', '⚖️', 'Opcje do porównania']].map(([k, ico, l]) => `<a class="sheet-item" href="#/t/${t.id}/${k}" data-act="close-dlg-link"><span>${ico}</span>${l}</a>`).join('')}
       <button type="button" class="sheet-item" data-act="search"><span>🔍</span>Szukaj</button>
+      <button type="button" class="sheet-item" data-act="edit-trip"><span>✏️</span>Edytuj wyjazd</button>
       <a class="sheet-item" href="#/ustawienia" data-act="close-dlg-link"><span>⚙️</span>Ustawienia</a>
       <a class="sheet-item" href="#/" data-act="close-dlg-link"><span>🧳</span>Wszystkie wyjazdy</a>
     </div>
+    <div class="sheet-list" style="margin-top:12px">${tripActions(t).slice(1).filter(Boolean).join('')}</div>
   </div>`);
 }
 // everything that needs attention, in one place
 function attentionItems(t) {
   const today = localDate(), soon = addDays(today, 14), out = [];
   if (t.end && t.end < today) return out;
-  for (const it of (t.items || []).filter(isTB)) out.push({ico:'🎫', d:it.bookBy || '', txt:`Zarezerwować: ${it.title}${it.bookBy ? ` (do ${fmtDate(it.bookBy)})` : ''}`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
+  const tbs = (t.items || []).filter(isTB), urgent = tbs.filter(it => it.bookBy && it.bookBy <= soon);
+  urgent.forEach(it => out.push({ico:'🎫', d:it.bookBy, txt:`Zarezerwować do ${fmtDate(it.bookBy)}: ${it.title}`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'}));
+  const rest = tbs.length - urgent.length;
+  if (rest) out.push({ico:'🎫', d:'', txt:`${urgent.length ? 'Pozostałe rzeczy' : 'Rzeczy'} do zarezerwowania: ${rest}`, act:`data-act="att-go" data-tab="koszty"`, btn:'Pokaż'});
   for (const it of (t.items || []).filter(isCost)) {
     if ((it.status === 'todo' || it.status === 'deposit') && it.due && it.due <= soon) out.push({ico:'💳', d:it.due, txt:`Zapłacić: ${it.title} (do ${fmtDate(it.due)})`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
     if (it.freeCancel && it.freeCancel >= today && it.freeCancel <= addDays(today, 7)) out.push({ico:'⏳', d:it.freeCancel, txt:`Bezpłatna anulacja tylko do ${fmtDate(it.freeCancel)}: ${it.title}`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
@@ -1705,10 +1834,12 @@ function attentionItems(t) {
   tokenWarnings().forEach(w => out.push({ico:'🔑', d:w.date, txt:`${w.label} ${w.days < 0 ? 'wygasł' : `wygasa za ${w.days} dni`}`, act:'data-act="go-settings"', btn:'Ustawienia'}));
   return out.sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
 }
-function attention(t, s) {
-  const list = attentionItems(t); if (!list.length) return '';
-  return `<details class="attention"${UI.attOpen ? ' open' : ''}><summary data-act="att-toggle"><span>⚠️ Do ogarnięcia: <b>${list.length}</b></span><span class="muted">${UI.attOpen ? 'zwiń' : 'pokaż'}</span></summary>
-    <ul class="list">${list.slice(0, 40).map(x => `<li><span>${x.ico} ${esc(x.txt)}</span><button type="button" class="btn small" ${x.act}>${x.btn}</button></li>`).join('')}</ul></details>`;
+function attentionDlg(t) {
+  const list = attentionItems(t);
+  openDlg(`<div class="form action-sheet">
+    <div class="dlg-head"><h2>⚠️ Do ogarnięcia</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    ${list.length ? `<ul class="list att-list">${list.slice(0, 40).map(x => `<li><span>${x.ico} ${esc(x.txt)}</span><button type="button" class="btn small" ${x.act}>${x.btn}</button></li>`).join('')}</ul>` : '<p class="muted" style="margin:0">Wszystko ogarnięte 👍</p>'}
+  </div>`);
 }
 function viewTrip(t, tab) {
   if (isOngoing(t) && !t.plan0) { const s0 = calc(t); t.plan0 = {at:localDate(), total:s0.est, byCat:{...s0.byCatEst}}; touch(t); saveLocal(); scheduleSync(); }
@@ -1716,8 +1847,17 @@ function viewTrip(t, tab) {
   const body = {dzis:tabToday, koszty:tabCosts, opcje:tabOptions, zadania:tabTodos, podsumowanie:tabSummary, plan:tabPlan, info:tabInfo, checklista:tabCheck, rozliczenie:tabSplit}[tab] || tabCosts;
   const meta = [t.destination, dateRange(t), countdown(t)].filter(Boolean);
   const st = stageOf(t);
+  const attN = attentionItems(t).length;
+  const attBtn = attN ? `<button type="button" class="att-btn" data-act="att-open" aria-label="Do ogarnięcia: ${attN}" title="Do ogarnięcia">⚠️<span>${attN}</span></button>` : '';
+  const full = tab === 'podsumowanie';
+  const slim = `<section class="tripbar">
+    <a class="tb-back" href="#/" aria-label="Wszystkie wyjazdy">‹</a>
+    <div class="tb-main"><b>${esc(t.emoji || '🧳')} ${esc(t.name || 'Bez nazwy')}</b><span>${esc([dateRange(t), countdown(t)].filter(Boolean).join(' · '))}</span></div>
+    ${tab === 'koszty' ? `<div class="tb-money"><b>${s.opt || s.tbEst ? '≈ ' : ''}${fmt0(s.est)}</b><small>zapłacone ${fmt0(s.paid)}</small></div>` : ''}
+    ${attBtn}
+  </section>`;
   return `
-  <section class="pass${tab === 'dzis' ? ' compact' : ['koszty', 'podsumowanie'].includes(tab) ? '' : ' compact keep-actions'}">
+  ${full ? `<section class="pass">
     <svg class="pass-art" viewBox="0 0 800 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M40 280 Q330 40 760 70" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"/><path transform="translate(520 76) rotate(-8) scale(1.2)" fill="rgba(255,255,255,.16)" d="M14 0 C14 -2 12 -3 9 -3 L3 -3 L-5 -13 L-9 -13 L-5 -3 L-11 -3 L-14 -7 L-17 -7 L-15 0 L-17 7 L-14 7 L-11 3 L-5 3 L-9 13 L-5 13 L3 3 L9 3 C12 3 14 2 14 0 Z"/></svg>
     <div class="pass-left">
       <a class="back" href="#/">‹ Wszystkie wyjazdy</a>
@@ -1726,8 +1866,9 @@ function viewTrip(t, tab) {
       ${(t.people || []).length ? `<ul class="pass-people">${t.people.map(p => `<li>${esc(p.name)}</li>`).join('')}</ul>` : (t.persons > 1 ? `<ul class="pass-people"><li>${t.persons} os.</li></ul>` : '')}
       <div class="pass-actions">
         <button class="btn small on-dark" data-act="edit-trip">Edytuj wyjazd</button>
+        ${attN ? `<button type="button" class="btn small on-dark" data-act="att-open">⚠️ Do ogarnięcia: ${attN}</button>` : ''}
         ${t.share ? '<button class="btn small on-dark" data-act="share">Podgląd: link aktywny</button>' : ''}
-        ${menu([t.share ? '' : '<button type="button" data-act="share">👀 Udostępnij podgląd dla rodziny</button>', '<button type="button" data-act="export-ics">📅 Do kalendarza (.ics)</button>', '<button type="button" data-act="export-trip">📊 Eksportuj do Excela</button>', '<button type="button" data-act="dup-trip">⧉ Duplikuj wyjazd</button>', '<button type="button" data-act="del-trip" class="danger">🗑 Usuń wyjazd</button>'], '⋯ Więcej').replace('class="btn small"', 'class="btn small on-dark"')}
+        ${menu(tripActions(t).slice(1), '⋯ Więcej', 'on-dark', 'Wyjazd: ' + esc(t.name))}
       </div>
     </div>
     <div class="pass-right">
@@ -1737,9 +1878,8 @@ function viewTrip(t, tab) {
       <div class="pr-split"><span>Zapłacone<b>${fmt0(s.paid)}</b></span><span style="text-align:right">Zostało<b>${fmt0(s.rest)}</b></span></div>
       <div class="barcode" aria-hidden="true"></div>
     </div>
-  </section>
+  </section>` : slim}
   <nav class="tabs"><button type="button" class="tab-search" data-act="search" aria-label="Szukaj w wyjeździe" title="Szukaj">🔍</button>${(isOngoing(t) || tab === 'dzis' ? [['dzis', 'Dziś'], ...TABS] : TABS).map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === (TAB_OF[tab] || tab) ? 'on' : ''}">${l}${k === 'koszty' && s.tb ? `<small title="do zarezerwowania">🎫${s.tb}</small>` : ''}${k === 'zadania' && (t.todos || []).some(x => !x.done) ? `<small>${t.todos.filter(x => !x.done).length}</small>` : ''}</a>`).join('')}</nav>
-  ${tab !== 'dzis' ? attention(t, s) : ''}
   ${TAB_OF[tab] || tab === 'koszty' || tab === 'zadania' ? subNav(t, s, tab) : ''}
   <div class="tab-body">${body(t, s)}</div>
   ${bottomNav(t, tab)}`;
@@ -1773,7 +1913,7 @@ function tabCosts(t, s) {
 }
 function toBookCard(t) {
   const list = (t.items || []).filter(isTB).sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999') || (a.date || '9999').localeCompare(b.date || '9999'));
-  return `<section class="card tb-card">
+  return `<section class="card tb-card" id="do-zarezerwowania">
     <h3>🎫 Do zarezerwowania ${list.length ? `<small class="muted">${list.length}</small>` : ''}</h3>
     ${list.length ? '' : '<p class="small-note" style="margin-bottom:8px">Rzeczy, którymi trzeba się jeszcze zająć, np. bilety do Sagrada Família. Cena i szczegóły mogą być na razie nieznane.</p>'}
     ${list.map(it => {
@@ -2034,10 +2174,15 @@ function printPlan(t) {
     <p class="p-foot">Wydrukowano ${esc(new Date().toLocaleString('pl-PL'))} z aplikacji ${APP.name} · © ${APP.year} ${APP.author}</p>`;
   setTimeout(() => window.print(), 50);
 }
-// small "⋯" menu for rarely used actions
-function menu(items, label = '⋯') {
+// "⋯" button: rarely used actions open in a small sheet (a dialog, so nothing can clip it)
+let MENU_SEQ = 0; const MENUS = {};
+function menu(items, label = '⋯', cls = '', title = 'Więcej') {
   const list = items.filter(Boolean); if (!list.length) return '';
-  return `<details class="menu"><summary class="btn small" aria-label="Więcej opcji">${label}</summary><div class="menu-body">${list.join('')}</div></details>`;
+  const id = 'm' + (++MENU_SEQ); MENUS[id] = {list, title};
+  return `<button type="button" class="btn small menu-btn ${cls}" data-act="menu-open" data-menu="${id}" aria-haspopup="dialog">${label}</button>`;
+}
+function tripActions(t) {
+  return ['<button type="button" data-act="edit-trip">✏️ Edytuj wyjazd</button>', t.share ? '' : '<button type="button" data-act="share">👀 Udostępnij podgląd dla rodziny</button>', '<button type="button" data-act="export-ics">📅 Do kalendarza (.ics)</button>', '<button type="button" data-act="export-trip">📊 Eksportuj do Excela</button>', '<button type="button" data-act="dup-trip">⧉ Duplikuj wyjazd</button>', '<button type="button" data-act="del-trip" class="danger">🗑 Usuń wyjazd</button>'];
 }
 function tabPlan(t) {
   const dates = datesOf(t);
@@ -4042,8 +4187,10 @@ function duplicateTrip(t) {
 }
 
 /* ========== events ========== */
+
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest('.menu-body [data-act], .menu-body a')) setTimeout(() => m.open = false, 0); }); }, true);
 document.addEventListener('click', async e => {
+  if (e.target.closest('.action-sheet [data-act]:not([data-act=close-dlg]), .action-sheet a')) setTimeout(() => { if ($('#dlg .action-sheet')) closeDlg(); }, 0);
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act, t = currentTrip();
   switch (act) {
@@ -4108,9 +4255,17 @@ document.addEventListener('click', async e => {
     case 'day-toggle': (UI.dayOpen ||= {})[el.dataset.date] = !dayOpen(t, el.dataset.date); render(); break;
     case 'day-jump': { (UI.dayOpen ||= {})[el.dataset.date] = true; render(); $('#day-' + el.dataset.date)?.scrollIntoView({block:'start', behavior:'smooth'}); break; }
     case 'days-all': { UI.dayOpen = {}; datesOf(t).forEach(d => UI.dayOpen[d] = el.dataset.open === '1'); render(); break; }
-    case 'att-toggle': e.preventDefault(); UI.attOpen = !UI.attOpen; render(); break;
-    case 'att-entry': { (UI.dayOpen ||= {})[el.dataset.date] = true; (UI.openE ||= new Set()).add(el.dataset.id); UI.flash = {id:el.dataset.id, until:now() + 2000}; const h = `#/t/${t.id}/plan`; if (location.hash === h) render(); else location.hash = h; break; }
-    case 'go-settings': location.hash = '#/ustawienia'; break;
+    case 'att-open': if (t) attentionDlg(t); break;
+    case 'idea-new': ideaDlg(); break;
+    case 'idea-edit': { if (e.target.closest('a, [data-act=idea-plan]')) break; const i = (DB.ideas || []).find(x => x.id === el.dataset.id); if (i) ideaDlg(i); break; }
+    case 'idea-plan': { const i = (DB.ideas || []).find(x => x.id === el.dataset.id); if (i) planFromIdea(i); break; }
+    case 'idea-line-add': { $('#idea-lines').insertAdjacentHTML('beforeend', ideaRow({cat:'other', currency:$$('#idea-lines [name=currency]').slice(-1)[0]?.value || 'PLN'})); $$('#idea-lines .idea-line').slice(-1)[0].querySelector('[name=label]').focus(); ideaSum(); break; }
+    case 'idea-line-del': el.closest('.idea-line').remove(); ideaSum(); break;
+    case 'idea-del': { const id = $('#f-idea').dataset.id; closeDlg(); withUndo('Usunięto kierunek', () => removeFrom(DB.ideas, id)); break; }
+    case 'menu-open': { const m = MENUS[el.dataset.menu]; if (m) openDlg(`<div class="form action-sheet"><div class="dlg-head"><h2>${m.title}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div><div class="sheet-list">${m.list.join('')}</div></div>`); break; }
+    case 'att-go': { closeDlg(); const h = `#/t/${t.id}/${el.dataset.tab}`, go = () => $('#do-zarezerwowania')?.scrollIntoView({block:'start', behavior:'smooth'}); if (location.hash === h) setTimeout(go, 80); else { location.hash = h; setTimeout(go, 200); } break; }
+    case 'att-entry': { closeDlg(); (UI.dayOpen ||= {})[el.dataset.date] = true; (UI.openE ||= new Set()).add(el.dataset.id); UI.flash = {id:el.dataset.id, until:now() + 2000}; const h = `#/t/${t.id}/plan`; if (location.hash === h) render(); else location.hash = h; break; }
+    case 'go-settings': closeDlg(); location.hash = '#/ustawienia'; break;
     case 'progress-stop': PROG.stop = true; break;
     case 'print-plan': if (t) printPlan(t); break;
     case 'more-sheet': if (t) moreSheet(t); break;
@@ -4266,7 +4421,7 @@ document.addEventListener('click', async e => {
       sel.forEach((i, k) => { const x = UI.parsed.items[i]; (tr.items ||= []).push(touch({id:uid(), c:now() + k, kind:UI.parsed.kind, status:'todo', unit:'total', splitAmong:[], paidBy:'', ...x, amount:parseNum(x.amount), currency:x.currency || tr.currency || 'PLN', group:UI.parsed.kind === 'option' ? x.title : ''})); });
       closeDlg(); commit(); refreshRates(); toast(`Dodano: ${sel.length}. Sprawdź dane w kosztach.`); break;
     }
-    case 'geo-find': if (t) { el.disabled = true; await findMissingCoords(t); } break;
+    case 'geo-find': if (t) { if (el.closest('#dlg')) closeDlg(); else el.disabled = true; await findMissingCoords(t); } break;
     case 'geo-set': { const tr = t || UI.map?.t; if (tr) geoDlg(tr, el.dataset.date, el.dataset.id); break; }
     case 'geo-search': {
       const f = $('#f-geo'), box = (() => { const tr = getTrip(f.dataset.trip); return geoBox(tr, tr.days.find(d => d.date === f.dataset.date)); })();
@@ -4423,6 +4578,18 @@ document.addEventListener('submit', async e => {
       touch(day);
     });
     closeDlg(); commit(); return toast(`Dodano do planu: ${n} ${plural(n, 'miejsce', 'miejsca', 'miejsc')}`);
+  }
+  if (f.id === 'f-idea') {
+    e.preventDefault();
+    const d = ideaFromForm(f); if (!d.name) return toast('Wpisz, dokąd chcesz jechać');
+    DB.ideas ||= [];
+    let i = DB.ideas.find(x => x.id === f.dataset.id);
+    if (!i) { i = {id:uid(), c:now(), lines:[]}; DB.ideas.push(i); }
+    const keep = new Set(d.lines.map(l => l.id).filter(Boolean));
+    (i.lines || []).filter(l => !keep.has(l.id)).map(l => l.id).forEach(id => removeFrom(i.lines, id));
+    i.lines = d.lines.filter(l => l.label || l.amount).map(l => { const old = (i.lines || []).find(x => x.id === l.id); return touch(Object.assign(old || {id:uid()}, {...l, id:old?.id || l.id || uid()})); });
+    Object.assign(i, {name:d.name, when:d.when, nights:d.nights, persons:d.persons, note:d.note}); touch(i);
+    closeDlg(); commit(); toast('Zapisano kierunek'); return;
   }
   if (f.id === 'f-entry') {
     e.preventDefault();
@@ -4624,6 +4791,7 @@ document.addEventListener('input', e => {
   const f = e.target.form;
   if (f?.id === 'f-item' && /amount|rate|bagFee/.test(e.target.name)) updateItemForm(f);
   if (f?.id === 'f-conv') updateConv(f);
+  if (f?.id === 'f-idea') ideaSum();
   if (e.target.id === 'search-q') { const tr = getTrip($('#f-search').dataset.trip); $('#search-res').innerHTML = runSearch(tr, e.target.value); }
   if (e.target.id === 'mini-conv') { const r = rateOf(e.target.dataset.cur), v = parseNum(e.target.value); $('#mini-out').textContent = r && e.target.value ? fmt(v * r) : '—'; }
 });

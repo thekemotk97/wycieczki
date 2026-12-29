@@ -46,6 +46,7 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 - **Bezpieczeństwo danych**: „Cofnij” po usunięciu, przywracanie wcześniejszych wersji z historii gista, przypomnienie o wygasającym tokenie.
 - **Offline**: przycisk „Przygotuj na offline” (dokumenty, kursy, mapy okolic miejsc, trasy piesze).
 - **Pogoda i zachód słońca** przy dniach planu i na ekranie „Dziś”, **drukowanie planu** (także zapis do PDF).
+- **Porównanie kierunków** na stronie głównej: szacunkowe ceny lotów, noclegów i reszty dla kilku miejsc, ranking od najtańszego na osobę i „Zaplanuj” jednym kliknięciem.
 - **Czytelność**: zwarte wiersze planu (szczegóły po dotknięciu), zwijane dni z paskiem dni, karta „Do ogarnięcia”, menu „⋯ Więcej” na rzadziej używane akcje, dolny pasek nawigacji na telefonie.
 - **Wyszukiwarka** w wyjeździe, **plan a rzeczywistość** w podsumowaniu, **udostępnianie rozliczenia**.
 
