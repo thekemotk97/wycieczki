@@ -430,6 +430,10 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 @media (max-width:560px){.entries li{grid-template-columns:48px 1fr auto}.entries li .book-sel{grid-column:2;justify-self:start}}
 
 /* in-app map */
+.entry-txt{display:flex;gap:8px;align-items:flex-start;min-width:0}
+.entry-txt>span:last-child{min-width:0}
+.num-pin{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:800 .72rem/1 var(--body);border:0;padding:0;cursor:pointer;margin-top:1px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.num-pin.ghost{visibility:hidden;box-shadow:none}
 dialog.dlg-map{width:min(1100px,calc(100% - 12px));height:min(92dvh,900px);max-height:none}
 .map-wrap{display:flex;flex-direction:column;height:100%}
 .map-days{padding:10px 16px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
@@ -1299,7 +1303,7 @@ function tabToday(t) {
   if (!D) return '<section class="empty"><h2>Ustaw daty wyjazdu</h2><p>Ekran „Dziś” pokazuje plan, nocleg i rezerwacje bieżącego dnia.</p></section>';
   const idx = dates.indexOf(D), today = localDate();
   const day = (t.days || []).find(d => d.date === D);
-  const entries = orderEntries(day?.entries);
+  const entries = orderEntries(day?.entries), nums = entryNums(t, day);
   const items = (t.items || []).filter(isCost);
   const atTime = i => i.date === D ? (i.time || '') : (i.endTime || '');
   const books = items.filter(i => i.date === D || i.endDate === D).sort((a, b) => (atTime(a) || '99').localeCompare(atTime(b) || '99'));
@@ -1323,7 +1327,7 @@ function tabToday(t) {
   </div>
   <div class="today-grid">
     <section class="card"><h3>Plan dnia</h3>
-      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, D)}${bookSel(t, day, e)}</li>`).join('')}</ul>` : '<p class="muted">Brak punktów planu na ten dzień.</p>'}
+      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, D, nums)}${bookSel(t, day, e)}</li>`).join('')}</ul>` : '<p class="muted">Brak punktów planu na ten dzień.</p>'}
       ${entries.some(e => e.lat != null) ? `<div class="big-actions"><button class="btn small primary" data-act="map-open" data-date="${D}">🗺️ Mapa dnia</button>${dayRouteUrl(entries) ? `<a class="btn small ghost" href="${dayRouteUrl(entries)}" target="_blank" rel="noopener">Trasa w Google Maps</a>` : ''}</div>` : ''}
       <form class="add-line" data-form="add-entry" data-date="${D}"><input type="time" name="time" aria-label="Godzina"><input name="text" placeholder="Dodaj punkt" aria-label="Punkt planu" required><button class="btn small">Dodaj</button></form>
       ${safeUrl(t.planLink) ? `<div class="big-actions"><a class="btn small" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a></div>` : ''}
@@ -1558,7 +1562,7 @@ function datesOf(t) {
 function dayCard(t, date, idx) {
   const day = (t.days || []).find(d => d.date === date);
   const items = (t.items || []).filter(i => isCost(i) && (i.date === date || i.endDate === date));
-  const entries = orderEntries(day?.entries);
+  const entries = orderEntries(day?.entries), nums = entryNums(t, day);
   return `<article class="day">
     <div class="day-no">${idx != null ? idx + 1 : '·'}<small>${idx != null ? 'dzień' : ''}</small></div>
     <h3>${esc(fmtDate(date, {weekday:'long', day:'numeric', month:'long'}))}</h3>
@@ -1566,7 +1570,7 @@ function dayCard(t, date, idx) {
     ${(t.items || []).filter(i => isTB(i) && i.date === date && !(day?.entries || []).some(e => linkedItem(t, day, e) === i)).map(i => `<p class="note warn" style="margin:6px 0 0;padding:6px 10px">🎫 Jeszcze niezarezerwowane: <b>${esc(i.title)}</b> <button type="button" class="btn small ghost" data-act="edit-item" data-id="${i.id}">Szczegóły</button></p>`).join('')}
     ${items.length ? `<div class="day-chips">${items.map(it => { const c = catOf(it.category); const isEnd = it.endDate === date && it.date !== date; return `<button class="chip" data-act="edit-item" data-id="${it.id}">${c.ico} ${esc(isEnd ? c.to + ': ' : (it.endDate && it.endDate !== it.date ? c.from + ': ' : ''))}${esc(it.title)}${!isEnd && it.time ? ' ' + esc(it.time) : ''}${isEnd && it.endTime ? ' ' + esc(it.endTime) : ''}</button>`; }).join('')}</div>` : ''}
     <div>
-      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, date)}${bookSel(t, day, e)}<button class="icon-btn" data-act="del-entry" data-date="${date}" data-id="${e.id}" aria-label="Usuń punkt">✕</button></li>`).join('')}</ul>` : ''}
+      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, date, nums)}${bookSel(t, day, e)}<button class="icon-btn" data-act="del-entry" data-date="${date}" data-id="${e.id}" aria-label="Usuń punkt">✕</button></li>`).join('')}</ul>` : ''}
       ${entries.some(e => e.lat != null) ? `<p style="margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap"><button type="button" class="btn small" data-act="map-open" data-date="${date}">🗺️ Mapa dnia</button>${dayRouteUrl(entries) ? `<a class="maplink" style="align-self:center" href="${dayRouteUrl(entries)}" target="_blank" rel="noopener">trasa w Google Maps (do 10 punktów)</a>` : ''}</p>` : ''}
       <form class="add-line" data-form="add-entry" data-date="${date}">
         <input type="time" name="time" aria-label="Godzina">
@@ -2870,12 +2874,19 @@ function orderEntries(list) {
 }
 const geoUrl = e => `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}`;
 const navUrl = (e, t) => 'https://www.google.com/maps/dir/?api=1&destination=' + (e.lat != null ? `${e.lat},${e.lon}` : encodeURIComponent(e.text + ', ' + (t?.destination || t?.name || '')));
-function entryHtml(e, t, date) {
+// number shown on the map pin, in the same colour, so the list and the map match
+function entryNums(t, day) {
+  const pts = mapPoints(day), color = DAY_COLORS[Math.max(0, datesOf(t).indexOf(day?.date)) % DAY_COLORS.length];
+  return {map:new Map(pts.map((e, i) => [e.id, i + 1])), color, any:pts.length > 0};
+}
+function entryHtml(e, t, date, nums) {
+  const n = nums?.map.get(e.id);
+  const badge = n ? `<button type="button" class="num-pin" style="background:${nums.color}" data-act="map-focus" data-date="${date}" data-id="${e.id}" title="Pokaż na mapie" aria-label="Punkt ${n} na mapie">${n}</button>` : nums?.any ? '<span class="num-pin ghost" aria-hidden="true"></span>' : '';
   const canNav = e.lat != null || (e.place && t);
   const web = safeUrl(e.link) ? ` <a class="maplink" href="${esc(e.link)}" target="_blank" rel="noopener">${/booking\.com/i.test(e.link) ? 'booking' : 'strona'}</a>` : '';
   const nav = canNav && e.role !== 'move' ? ` <a class="maplink" href="${navUrl(e, t)}" target="_blank" rel="noopener" title="Nawigacja z Twojej lokalizacji">nawiguj</a>` : '';
   const onMap = e.lat != null && date ? ` <button type="button" class="linkbtn" data-act="map-focus" data-date="${date}" data-id="${e.id}">na mapie</button>` : '';
-  return `<span>${esc(e.text)}${nav}${onMap}${web}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span>`;
+  return `<span class="entry-txt">${badge}<span>${esc(e.text)}${nav}${onMap}${web}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span></span>`;
 }
 /* ========== in-app map: all places of a day, walking route, "nawiguj" per place ========== */
 const LEAFLET_SRC = [['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'], ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css']];
