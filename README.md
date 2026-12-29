@@ -10,7 +10,7 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 - **Wklejanie potwierdzeń**: tekst maila z rezerwacją zamienia się w wypełniony formularz (analiza lokalna, nic nie jest wysyłane).
 - **Import z Tripomatic**: miejsca z eksportu KML/GPX trafiają do planu dni, z linkami do map i trasą dnia.
 - **Zadania przed wyjazdem**: typowe sprawy z terminami liczonymi od daty wyjazdu i lotów, widoczne na stronie głównej i w kalendarzu.
-- **Dokumenty offline**: zdjęcia i PDF-y biletów zapisane tylko w telefonie (IndexedDB), bez wysyłania do gista.
+- **Dokumenty**: zdjęcia i PDF-y biletów przy rezerwacjach, dostępne offline. Opcjonalnie synchronizowane przez prywatne repozytorium GitHub, szyfrowane na urządzeniu (AES-256, osobny klucz dla każdego pliku).
 - **Bagaż**: limity i dopłaty przy lotach, przypomnienie w zakładce Pakowanie.
 - **Szablony kosztów**: typowe pozycje (jedzenie za osobę dziennie, ubezpieczenie…) dodawane jednym kliknięciem.
 - **Podgląd dla innych**: link tylko do odczytu, bez kosztów i numerów rezerwacji, aktualizowany na żywo.
@@ -38,6 +38,12 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 2. W aplikacji: Ustawienia → wklej token → Połącz.
 3. Opcjonalnie: Ustawienia → Szyfrowanie → ustaw hasło.
 4. Na drugim urządzeniu wklej „kod dla rodziny”, a potem hasło szyfrowania (jeśli włączone).
+
+## Dokumenty w chmurze (opcjonalnie)
+
+1. Utwórz prywatne repozytorium, np. `wycieczki-dokumenty`.
+2. Utwórz token fine-grained z dostępem tylko do tego repozytorium i uprawnieniem *Contents: Read and write*.
+3. W aplikacji: Ustawienia → Dokumenty w chmurze → wklej token i nazwę repozytorium.
 
 ## Prywatność
 

@@ -752,7 +752,7 @@ function trend(it) {
 }
 
 /* ========== merge (record-level, last write wins + tombstones) ========== */
-const ARR = ['trips','items','people','days','entries','checklist','settlements','todos'];
+const ARR = ['trips','items','people','days','entries','checklist','settlements','todos','docs'];
 function mergeRec(a, b, del) {
   const n = (b.u || 0) > (a.u || 0) ? b : a;
   const o = {...n};
@@ -924,6 +924,7 @@ async function sync(manual = false, o = {}) {
     }
     CFG.lastSync = now(); CFG.lastError = ''; if (CFG.pendingAt && CFG.pendingAt <= snapAt) CFG.pendingAt = 0; saveCfg();
     publishShares();
+    uploadPending();
     syncIdle();
     if (manual) toast(o.newPass !== undefined ? (o.newPass ? (res?.enc ? 'Hasło zapisane, dane odblokowane' : 'Szyfrowanie włączone') : 'Szyfrowanie wyłączone') : 'Zsynchronizowano');
     if (location.hash === '#/ustawienia' && !dlg.open) render();
@@ -961,11 +962,25 @@ const IDB = {
   del(id) { return this.run('readwrite', s => s.delete(id)); },
   all() { return this.run('readonly', s => s.getAll()); }
 };
-let DOCS = [];
+let DOCS = [];                       // files kept on this device (IndexedDB)
 const DOC_URLS = {};
 const docUrl = d => DOC_URLS[d.id] ||= URL.createObjectURL(d.blob);
-const docsFor = (tripId, itemId = '') => DOCS.filter(d => d.tripId === tripId && (d.itemId || '') === itemId);
+const docsCloud = () => !!(CFG.docsToken && CFG.docsRepo);
 async function loadDocs() { try { DOCS = (await IDB.all()) || []; } catch { DOCS = []; } }
+// a document = metadata synced with the trip (t.docs) + encrypted file in a private GitHub repo + local copy
+function docsFor(tripId, itemId = '') {
+  const t = getTrip(tripId), metas = t?.docs || [], ids = new Set(metas.map(m => m.id));
+  const synced = metas.filter(m => (m.itemId || '') === itemId).map(m => { const l = DOCS.find(d => d.id === m.id); return l ? {...l, name:m.name, meta:m} : {id:m.id, tripId, itemId:m.itemId, name:m.name, type:m.type || '', size:m.size, meta:m, missing:true}; });
+  const local = DOCS.filter(d => d.tripId === tripId && (d.itemId || '') === itemId && !ids.has(d.id) && !d.synced);
+  return [...synced, ...local];
+}
+function findDoc(id) {
+  for (const t of DB.trips) {
+    const keys = new Set(['', ...(t.docs || []).map(m => m.itemId || ''), ...DOCS.filter(x => x.tripId === t.id).map(x => x.itemId || '')]);
+    for (const k of keys) { const d = docsFor(t.id, k).find(x => x.id === id); if (d) return {t, d}; }
+  }
+  return null;
+}
 async function shrinkImage(file) {
   try {
     const img = await createImageBitmap(file);
@@ -975,33 +990,149 @@ async function shrinkImage(file) {
     return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', .88));
   } catch { return file; }
 }
-async function addDocs(files, tripId, itemId) {
+async function ghDocs(path, opts = {}, raw = false, token = CFG.docsToken, repo = CFG.docsRepo) {
+  const r = await fetch('https://api.github.com/repos/' + repo + path, {...opts, cache:'no-store', headers:{'Authorization':'Bearer ' + token, 'Accept':raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(opts.body ? {'Content-Type':'application/json'} : {})}});
+  if (!r.ok) { const e = new Error({401:'Token do dokumentów jest nieprawidłowy albo wygasł', 403:'Token nie ma uprawnienia Contents: Read and write do tego repozytorium', 404:'Nie znaleziono repozytorium albo pliku'}[r.status] || 'GitHub zwrócił błąd ' + r.status); e.status = r.status; throw e; }
+  return raw ? new Uint8Array(await r.arrayBuffer()) : (r.status === 204 ? null : r.json());
+}
+async function encryptBlob(blob) {
+  const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, await blob.arrayBuffer()));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return {bytes:out, key:b64e(raw)};
+}
+async function decryptBytes(bytes, keyB64, type) {
+  const key = await crypto.subtle.importKey('raw', b64d(keyB64), 'AES-GCM', false, ['decrypt']);
+  return new Blob([await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes.slice(0, 12)}, key, bytes.slice(12))], {type});
+}
+async function uploadDoc(t, meta, blob) {
+  const {bytes, key} = await encryptBlob(blob);
+  const path = `docs/${t.id}/${meta.id}.bin`;
+  let sha;
+  try { sha = (await ghDocs('/contents/' + path)).sha; } catch {}
+  const res = await ghDocs('/contents/' + path, {method:'PUT', body:JSON.stringify({message:'Dokument: ' + meta.name, content:b64e(bytes), ...(sha ? {sha} : {})})});
+  Object.assign(meta, {key, path, sha:res.content.sha, pending:false}); touch(meta);
+}
+let UPLOADING = false;
+async function uploadPending() {
+  if (!docsCloud() || UPLOADING || !navigator.onLine) return;
+  UPLOADING = true; let n = 0;
+  try {
+    for (const t of DB.trips) for (const m of t.docs || []) {
+      if (!m.pending) continue;
+      const l = DOCS.find(d => d.id === m.id); if (!l) continue;
+      try { await uploadDoc(t, m, l.blob); n++; } catch {}
+    }
+  } finally { UPLOADING = false; }
+  if (n) commit({noRender:!!dlg.open});
+}
+const DL_BUSY = new Set(), DL_FAIL = new Set();
+async function ensureDocsCached(t) {
+  if (!t || !docsCloud() || !navigator.onLine) return 0;
+  const ids = new Set((t.docs || []).map(m => m.id));
+  const orphans = DOCS.filter(d => d.tripId === t.id && d.synced && !ids.has(d.id));
+  if (orphans.length) await deleteDocs(d => orphans.includes(d));
   let n = 0;
+  for (const m of t.docs || []) {
+    if (!m.path || !m.key || DOCS.some(d => d.id === m.id) || DL_BUSY.has(m.id) || DL_FAIL.has(m.id)) continue;
+    DL_BUSY.add(m.id);
+    try {
+      const blob = await decryptBytes(await ghDocs('/contents/' + m.path, {}, true), m.key, m.type);
+      const d = {id:m.id, tripId:t.id, itemId:m.itemId || '', name:m.name, type:m.type, size:blob.size, added:m.added || now(), blob, synced:true};
+      await IDB.put(d); DOCS.push(d); n++;
+    } catch { DL_FAIL.add(m.id); } finally { DL_BUSY.delete(m.id); }
+  }
+  if (n && !dlg.open) render();
+  return n;
+}
+/* storage usage of the documents repository */
+const LIMIT_SOFT = 1024 ** 3;
+function fmtBytes(b) { const mb = b / 1048576; return mb < 1 ? `${Math.max(1, Math.round(b / 1024))} kB` : mb < 1024 ? `${mb.toFixed(mb < 10 ? 1 : 0).replace('.', ',')} MB` : `${(mb / 1024).toFixed(2).replace('.', ',')} GB`; }
+function cloudStats() {
+  let n = 0, bytes = 0; const per = [];
+  for (const t of DB.trips) { let tb = 0; for (const m of t.docs || []) { n++; tb += (+m.size || 0) + 28; } bytes += tb; if (tb) per.push([t, tb]); }
+  return {n, bytes, per:per.sort((a, b) => b[1] - a[1])};
+}
+async function loadRepoInfo(force = false) {
+  if (!docsCloud() || !navigator.onLine) return;
+  if (!force && UI.repoInfo && now() - UI.repoInfo.at < 300000) return;
+  UI.repoInfo = {...(UI.repoInfo || {}), at:now()};
+  try { const i = await ghDocs(''); UI.repoInfo = {size:(+i.size || 0) * 1024, at:now()}; } catch (e) { UI.repoInfo = {err:e.message, at:now()}; }
+  if (location.hash === '#/ustawienia' && !dlg.open) render();
+  checkStorageWarn();
+}
+function checkStorageWarn() {
+  const used = Math.max(UI.repoInfo?.size || 0, cloudStats().bytes);
+  if (used > 0.8 * LIMIT_SOFT && !UI.storageWarned) { UI.storageWarned = true; toast(used > LIMIT_SOFT ? 'Repozytorium z dokumentami przekroczyło zalecany 1 GB. Szczegóły w Ustawieniach.' : 'Repozytorium z dokumentami zbliża się do zalecanego 1 GB.'); }
+}
+function storageBlock() {
+  const st = cloudStats(), ri = UI.repoInfo, used = Math.max(ri?.size || 0, st.bytes), pct = used / LIMIT_SOFT * 100;
+  return `<div style="margin:12px 0">
+    <div class="budget-line"><span>Zajęte <b style="color:var(--ink)">${fmtBytes(used)}</b> z zalecanego 1 GB</span><span>${pct < 1 ? 'mniej niż 1' : Math.round(pct)}%</span></div>
+    <div class="bar${pct > 80 ? ' over' : ''}" style="height:10px"><i style="width:${Math.min(100, Math.max(pct, 1))}%"></i></div>
+    <dl class="kv" style="margin-top:10px">
+      <dt>Pliki w chmurze</dt><dd>${st.n} ${plural(st.n, 'plik', 'pliki', 'plików')}, ${fmtBytes(st.bytes)}</dd>
+      <dt>Repozytorium z historią</dt><dd>${!ri || (!ri.size && !ri.err && ri.size !== 0) ? 'sprawdzam…' : ri.err ? 'nie udało się sprawdzić' : fmtBytes(ri.size)}</dd>
+      ${st.per.length ? `<dt>Najwięcej</dt><dd>${st.per.slice(0, 3).map(([t, b]) => `${esc(t.emoji || '🧳')} ${esc(t.name)} ${fmtBytes(b)}`).join(', ')}</dd>` : ''}
+    </dl>
+    ${pct > 100 ? '<p class="note warn" style="margin:10px 0 0">Repozytorium przekroczyło zalecany rozmiar. Działa dalej, ale załóż nowe prywatne repozytorium, połącz je tutaj i kliknij „Wyślij dokumenty z tego telefonu”. Stare repozytorium możesz potem usunąć.</p>'
+      : pct > 80 ? '<p class="note warn" style="margin:10px 0 0">Repozytorium zbliża się do zalecanego 1 GB. Kiedy je przekroczy, najprościej założyć nowe i wysłać do niego aktualne dokumenty.</p>' : ''}
+    <p class="small-note" style="margin-top:8px">GitHub aktualizuje rozmiar repozytorium z opóźnieniem, a historia zawiera też usunięte pliki. <button type="button" class="copy" data-act="repo-refresh">Odśwież</button></p>
+  </div>`;
+}
+async function addDocs(files, tripId, itemId) {
+  let n = 0; const t = getTrip(tripId), cloud = docsCloud() && t;
   for (const f of files) {
     let blob = f;
     if ((f.type || '').startsWith('image/') && f.size > 2.5e6) blob = await shrinkImage(f);
-    const d = {id:uid(), tripId, itemId:itemId || '', name:f.name || 'dokument', type:blob.type || f.type || 'application/octet-stream', size:blob.size, added:now(), blob};
-    try { await IDB.put(d); DOCS.push(d); n++; } catch { toast('Brak miejsca w pamięci telefonu na ten plik'); }
+    if (blob.size > 25e6) { toast('Plik jest za duży (limit 25 MB)'); continue; }
+    const d = {id:uid(), tripId, itemId:itemId || '', name:f.name || 'dokument', type:blob.type || f.type || 'application/octet-stream', size:blob.size, added:now(), blob, synced:!!cloud};
+    try { await IDB.put(d); DOCS.push(d); n++; } catch { toast('Brak miejsca w pamięci telefonu na ten plik'); continue; }
+    if (cloud) {
+      const meta = touch({id:d.id, itemId:d.itemId, name:d.name, type:d.type, size:d.size, added:d.added, pending:true});
+      (t.docs ||= []).push(meta);
+      try { if (navigator.onLine) await uploadDoc(t, meta, blob); } catch (e) { toast('Plik zapisany na telefonie, wyślę go później (' + e.message + ')'); }
+    }
   }
   try { await navigator.storage?.persist?.(); } catch {}
+  if (cloud && n) { commit({noRender:true}); if (UI.repoInfo) UI.repoInfo.at = 0; checkStorageWarn(); loadRepoInfo(); }
   return n;
 }
 async function deleteDocs(pred) {
   for (const d of DOCS.filter(pred)) { try { await IDB.del(d.id); } catch {} if (DOC_URLS[d.id]) { URL.revokeObjectURL(DOC_URLS[d.id]); delete DOC_URLS[d.id]; } }
   DOCS = DOCS.filter(d => !pred(d));
 }
+// remove documents everywhere: synced metadata, file in the repo, local copy
+async function removeDocs(t, pred) {
+  for (const m of [...(t?.docs || [])].filter(pred)) {
+    removeFrom(t.docs, m.id);
+    if (m.path && m.sha && docsCloud()) ghDocs('/contents/' + m.path, {method:'DELETE', body:JSON.stringify({message:'Usunięto dokument', sha:m.sha})}).catch(() => {});
+  }
+  await deleteDocs(d => d.tripId === t?.id && pred(d));
+}
 function docsBlock(tripId, itemId = '') {
   const list = docsFor(tripId, itemId);
-  return `<div class="docs">${list.map(d => `<button type="button" class="doc-thumb" data-act="open-doc" data-id="${d.id}" title="${esc(d.name)}">${d.type.startsWith('image/') ? `<img src="${docUrl(d)}" alt="${esc(d.name)}">` : `<span>📄<br>${esc(d.name)}</span>`}</button>`).join('')}
+  return `<div class="docs">${list.map(d => `<button type="button" class="doc-thumb" data-act="open-doc" data-id="${d.id}" title="${esc(d.name)}">${d.missing ? `<span>${d.meta?.pending ? '⏳' : '☁️'}<br>${esc(d.name)}</span>` : d.type.startsWith('image/') ? `<img src="${docUrl(d)}" alt="${esc(d.name)}">` : `<span>📄<br>${esc(d.name)}</span>`}</button>`).join('')}
     <label class="doc-add">+ Zdjęcie lub PDF<input type="file" accept="image/*,application/pdf" multiple class="visually-hidden" data-change="add-doc" data-trip="${tripId}" data-item="${itemId}"></label></div>`;
 }
-function openDoc(id) {
-  const d = DOCS.find(x => x.id === id); if (!d) return;
+async function openDoc(id) {
+  const f = findDoc(id); if (!f) return;
+  let {t, d} = f;
+  if (d.missing) {
+    if (d.meta?.pending) return toast('Ten plik czeka na wysłanie z innego urządzenia');
+    if (!docsCloud()) return toast('Ten plik jest w chmurze. Połącz dokumenty w Ustawieniach, żeby go pobrać.');
+    toast('Pobieram plik…'); DL_FAIL.delete(id);
+    await ensureDocsCached(t);
+    d = DOCS.find(x => x.id === id); if (!d) return toast('Nie udało się pobrać pliku');
+    d = {...d, meta:f.d.meta};
+  }
   const url = docUrl(d);
   openDlg(`<div class="form">
     <div class="dlg-head"><h2 style="font-size:1.1rem;overflow-wrap:anywhere">${esc(d.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     ${d.type.startsWith('image/') ? `<div class="doc-view"><img src="${url}" alt="${esc(d.name)}"></div><p class="small-note">Przy bramce podkręć jasność ekranu, żeby skaner łatwiej odczytał kod.</p>` : `<p style="margin:0">Plik PDF, ${Math.round(d.size / 1024)} kB.</p>`}
-    <div class="dlg-foot"><button type="button" class="btn danger ghost" data-act="del-doc" data-id="${d.id}">Usuń z telefonu</button><span class="grow"></span><a class="btn primary" href="${url}" target="_blank" rel="noopener" download="${esc(d.name)}">${d.type.startsWith('image/') ? 'Otwórz w pełnym rozmiarze' : 'Otwórz PDF'}</a></div>
+    <p class="small-note" style="margin:0">${d.meta ? (d.meta.pending ? '⏳ Czeka na wysłanie do Twojego prywatnego repozytorium.' : '☁️ Zsynchronizowany – zaszyfrowana kopia jest w Twoim prywatnym repozytorium.') : '📱 Tylko na tym telefonie.'}</p>
+    <div class="dlg-foot"><button type="button" class="btn danger ghost" data-act="del-doc" data-id="${d.id}">${d.meta ? 'Usuń wszędzie' : 'Usuń z telefonu'}</button><span class="grow"></span><a class="btn primary" href="${url}" target="_blank" rel="noopener" download="${esc(d.name)}">${d.type.startsWith('image/') ? 'Otwórz w pełnym rozmiarze' : 'Otwórz PDF'}</a></div>
   </div>`);
 }
 
@@ -1048,6 +1179,8 @@ function render() {
   $('#app').innerHTML = html;
   window.scrollTo(0, y);
   if (UI.focus) { $(UI.focus)?.focus(); UI.focus = null; }
+  if (r[0] === 't' && docsCloud()) setTimeout(() => ensureDocsCached(getTrip(r[1])), 0);
+  if (r[0] === 'ustawienia' && docsCloud()) setTimeout(() => loadRepoInfo(), 0);
 }
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
@@ -1724,6 +1857,24 @@ function viewSettings() {
         <div class="actions"><button class="btn primary">${CFG.pass ? 'Zmień hasło' : encErr ? 'Odblokuj dane' : 'Włącz szyfrowanie'}</button>${CFG.pass ? '<button type="button" class="btn danger ghost" data-act="enc-off">Wyłącz szyfrowanie</button>' : ''}</div>
       </form>
       <p class="small-note" style="margin-top:10px">Hasła nie da się odzyskać. Jeśli je zgubisz, dane w giście będą nie do odczytania, ale zostaną kopie na urządzeniach.</p>
+    </section>` : ''}
+    ${on ? `<section class="card">
+      <h3>Dokumenty w chmurze</h3>
+      ${docsCloud() ? `<p>Połączono z prywatnym repozytorium <a href="https://github.com/${esc(CFG.docsRepo)}" target="_blank" rel="noopener"><code>${esc(CFG.docsRepo)}</code></a>. Zdjęcia i PDF-y dodane do rezerwacji wysyłają się tam zaszyfrowane, a na drugim urządzeniu pobierają się same.</p>
+        ${storageBlock()}
+        <div class="actions"><button class="btn" data-act="docs-push">Wyślij dokumenty z tego telefonu</button><button class="btn" data-act="docs-pull">Pobierz wszystkie na ten telefon</button><button class="btn danger ghost" data-act="docs-off">Odłącz</button></div>`
+      : `<p class="muted">Zdjęcia biletów i potwierdzeń są teraz tylko na tym telefonie. Połącz prywatne repozytorium na GitHubie, a będą się synchronizować z rodziną – zaszyfrowane, z kopią offline na każdym urządzeniu.</p>
+        <ol class="steps">
+          <li>Utwórz <a href="https://github.com/new?name=wycieczki-dokumenty&visibility=private" target="_blank" rel="noopener">nowe prywatne repozytorium</a>, np. <code>wycieczki-dokumenty</code>. Zaznacz <b>Private</b>.</li>
+          <li>Utwórz <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">token fine-grained</a>: w „Repository access” wybierz <b>Only select repositories</b> i to jedno repozytorium, w „Permissions” ustaw <b>Contents: Read and write</b>.</li>
+          <li>Wklej token i nazwę repozytorium poniżej.</li>
+        </ol>
+        <form class="form" data-form="docs-connect" style="padding:0">
+          <label>Token do dokumentów<input name="token" type="password" autocomplete="off" placeholder="github_pat_…" required></label>
+          <label>Repozytorium<input name="repo" autocomplete="off" value="${esc(CFG.login ? CFG.login + '/wycieczki-dokumenty' : '')}" placeholder="login/wycieczki-dokumenty" required></label>
+          <div class="actions"><button class="btn primary">Połącz dokumenty</button></div>
+        </form>`}
+      <p class="small-note" style="margin-top:10px">Każdy plik jest szyfrowany na telefonie własnym kluczem, zanim trafi na GitHuba. Klucze są w danych wyjazdu, więc przy włączonym szyfrowaniu gista nikt bez hasła ich nie odczyta. Token działa tylko w tym jednym repozytorium i jest w „kodzie dla rodziny”.</p>
     </section>` : ''}
     <section class="card">
       <h3>Szablony kosztów</h3>
@@ -2831,7 +2982,7 @@ document.addEventListener('click', async e => {
     case 'export-ics': if (t) exportIcs(t); break;
     case 'del-trip':
       if (t && await ask(`Usunąć wyjazd <b>${esc(t.name)}</b> razem ze wszystkimi kosztami? Zniknie też na innych urządzeniach.`, 'Usuń wyjazd')) {
-        removeFrom(DB.trips, t.id); deleteDocs(d => d.tripId === t.id); location.hash = '#/'; commit(); toast('Usunięto wyjazd');
+        removeFrom(DB.trips, t.id); removeDocs(t, () => true); location.hash = '#/'; commit(); toast('Usunięto wyjazd');
       } break;
     case 'filter': UI.filter = el.dataset.v; render(); break;
     case 'year': UI.year = el.dataset.v; render(); break;
@@ -2850,7 +3001,7 @@ document.addEventListener('click', async e => {
     case 'book-opt-form': { const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const it = tr.items.find(i => i.id === f.dataset.item); if (it) bookOption(tr, it); break; }
     case 'del-item': {
       const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const id = f.dataset.item;
-      if (await ask(f.dataset.kind === 'option' ? 'Usunąć tę opcję?' : f.dataset.kind === 'tobook' ? 'Usunąć z listy do zarezerwowania?' : 'Usunąć ten koszt?' + (docsFor(tr.id, id).length ? ' Zapisane przy nim pliki też znikną z telefonu.' : ''))) { removeFrom(tr.items, id); deleteDocs(d => d.itemId === id); commit(); toast('Usunięto'); }
+      if (await ask(f.dataset.kind === 'option' ? 'Usunąć tę opcję?' : f.dataset.kind === 'tobook' ? 'Usunąć z listy do zarezerwowania?' : 'Usunąć ten koszt?' + (docsFor(tr.id, id).length ? ' Zapisane przy nim pliki też znikną z telefonu.' : ''))) { removeFrom(tr.items, id); removeDocs(tr, d => d.itemId === id); commit(); toast('Usunięto'); }
       break;
     }
     case 'rate-on-date': {
@@ -2882,7 +3033,15 @@ document.addEventListener('click', async e => {
       commit(); break;
     }
     case 'open-doc': { const d = DOCS.find(x => x.id === el.dataset.id); if (d && dlg.open && $('#f-item')) window.open(docUrl(d), '_blank'); else openDoc(el.dataset.id); break; }
-    case 'del-doc': if (await ask('Usunąć ten plik z telefonu?')) { await deleteDocs(d => d.id === el.dataset.id); toast('Usunięto plik'); } break;
+    case 'repo-refresh': loadRepoInfo(true); break;
+    case 'docs-push': {
+      let n = 0;
+      for (const d of DOCS.filter(x => !x.synced)) { const t = getTrip(d.tripId); if (!t) continue; (t.docs ||= []).push(touch({id:d.id, itemId:d.itemId || '', name:d.name, type:d.type, size:d.size, added:d.added, pending:true})); d.synced = true; try { await IDB.put(d); } catch {} n++; }
+      commit(); toast(n ? `Wysyłam dokumenty: ${n}` : 'Wszystkie dokumenty są już zsynchronizowane'); uploadPending(); break;
+    }
+    case 'docs-pull': { el.disabled = true; let n = 0; DL_FAIL.clear(); for (const t of DB.trips) n += await ensureDocsCached(t); el.disabled = false; toast(n ? `Pobrano dokumenty: ${n}` : 'Wszystkie dokumenty są już na tym telefonie'); break; }
+    case 'docs-off': if (await ask('Odłączyć dokumenty w chmurze na tym urządzeniu? Pliki zostaną w repozytorium i na telefonie.', 'Odłącz')) { delete CFG.docsToken; delete CFG.docsRepo; saveCfg(); render(); } break;
+    case 'del-doc': { const f = findDoc(el.dataset.id); if (f && await ask(f.d.meta ? 'Usunąć ten plik na wszystkich urządzeniach?' : 'Usunąć ten plik z telefonu?')) { await removeDocs(f.t, d => d.id === el.dataset.id); commit(); toast('Usunięto plik'); } break; }
     case 'todo-suggest': {
       t.todos ||= [];
       const have = new Set(t.todos.map(x => x.text.toLowerCase()));
@@ -2973,7 +3132,7 @@ document.addEventListener('click', async e => {
     case 'pick-json': $('#file-json').click(); break;
     case 'export-json': download(`wycieczki-kopia-${localDate()}.json`, new Blob([JSON.stringify(DB, null, 1)], {type:'application/json'})); break;
     case 'show-code': {
-      const code = 'WK1:' + btoa(JSON.stringify({t:CFG.token, g:CFG.gistId}));
+      const code = 'WK1:' + btoa(JSON.stringify({t:CFG.token, g:CFG.gistId, ...(docsCloud() ? {dt:CFG.docsToken, dr:CFG.docsRepo} : {})}));
       openDlg(`<div class="form">
         <div class="dlg-head"><h2>Kod dla rodziny</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
         <p style="margin:0">Na drugim urządzeniu otwórz Ustawienia i wklej ten kod w polu „Masz kod od kogoś z rodziny?”.${CFG.pass ? ' Potem wpisz hasło szyfrowania, które przekażesz osobno.' : ''}</p>
@@ -3116,6 +3275,16 @@ document.addEventListener('submit', async e => {
     (t.checklist ||= []).push(touch({id:uid(), text:fd.get('text').trim(), group:fd.get('group'), who:fd.get('who') || '', done:false}));
     UI.focus = '#check-add input[name=text]';
     commit();
+  } else if (kind === 'docs-connect') {
+    const token = fd.get('token').trim(), repo = fd.get('repo').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      const info = await ghDocs('', {}, false, token, repo);
+      if (!info.private) throw new Error('To repozytorium jest publiczne. Ustaw je jako prywatne (Settings → Danger Zone → Change visibility).');
+      if (info.permissions && !info.permissions.push) throw new Error('Token nie ma prawa zapisu (Contents: Read and write)');
+      CFG.docsToken = token; CFG.docsRepo = info.full_name; saveCfg();
+      toast('Dokumenty połączone'); render(); uploadPending(); DL_FAIL.clear(); DB.trips.forEach(t => ensureDocsCached(t));
+    } catch (err) { btn.disabled = false; toast(err.message); }
   } else if (kind === 'pass') {
     const p = fd.get('pass');
     if (p.length < 8) return toast('Hasło musi mieć co najmniej 8 znaków');
@@ -3129,7 +3298,7 @@ document.addEventListener('submit', async e => {
         const raw = fd.get('code').trim().replace(/^WK1:/, '');
         let j; try { j = JSON.parse(atob(raw)); } catch { throw new Error('Kod jest nieprawidłowy'); }
         if (!j.t || !j.g) throw new Error('Kod jest niepełny');
-        CFG.token = j.t; CFG.gistId = j.g;
+        CFG.token = j.t; CFG.gistId = j.g; if (j.dt && j.dr) { CFG.docsToken = j.dt; CFG.docsRepo = j.dr; }
       } else {
         CFG.token = fd.get('token').trim(); CFG.gistId = fd.get('gist').trim().split('/').pop();
       }
