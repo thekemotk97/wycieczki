@@ -1586,7 +1586,7 @@ function tabPlan(t) {
   const extra = (t.days || []).filter(d => !dates.includes(d.date) && (d.entries?.length || d.title)).map(d => d.date).sort();
   const tm = t.tripomatic;
   const tmNote = tm ? `<p class="note info">🗺️ Plan z Tripomatic${tm.title ? ` „${esc(tm.title)}”` : ''}, zaimportowany ${esc(fmtDate(localDate(new Date(tm.at)), {day:'numeric', month:'long'}))}.${!tm.first && (tm.added || tm.removed || tm.moved) ? ` Przy ostatnim imporcie: ${[tm.added ? `nowe miejsca: ${tm.added}` : '', tm.removed ? `usunięte: ${tm.removed}` : '', tm.moved ? `przeniesione na inny dzień: ${tm.moved}` : ''].filter(Boolean).join(', ')}.` : ''} Zmieniasz plan? Zrób to w Tripomatic, wyeksportuj PDF i zaimportuj go tutaj ponownie${/android/i.test(navigator.userAgent) ? ' albo udostępnij plik prosto do aplikacji Wycieczki' : ''}.</p>` : '';
-  return `${tmNote}<div class="toolbar"><span>${safeUrl(t.planLink) ? `<a class="btn small primary" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a>` : ''}</span><div class="actions">${(t.days || []).some(d => (d.entries || []).some(e => e.lat != null)) ? '<button class="btn small primary" data-act="map-open">🗺️ Mapa wyjazdu</button>' : ''}<button class="btn small" data-act="pick-places">Importuj z Tripomatic (PDF, KML, GPX)</button><button class="btn small" data-act="export-ics">Eksportuj do kalendarza (.ics)</button></div></div>
+  return `${tmNote}<div class="toolbar"><span>${safeUrl(t.planLink) ? `<a class="btn small primary" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a>` : ''}</span><div class="actions">${(t.days || []).some(d => (d.entries || []).some(e => e.lat != null)) ? '<button class="btn small primary" data-act="map-open">🗺️ Mapa wyjazdu</button>' : ''}${(n => n ? `<button class="btn small" data-act="geo-find">📍 Znajdź brakujące na mapie (${n})</button>` : '')((t.days || []).reduce((a, d) => a + (d.entries || []).filter(needsGeo).length, 0))}<button class="btn small" data-act="pick-places">Importuj z Tripomatic (PDF, KML, GPX)</button><button class="btn small" data-act="export-ics">Eksportuj do kalendarza (.ics)</button></div></div>
     <div class="days">${dates.map((d, i) => dayCard(t, d, i)).join('')}</div>
     ${extra.length ? `<h2 class="sub">Poza datami wyjazdu</h2><div class="days">${extra.map(d => dayCard(t, d, null)).join('')}</div>` : ''}`;
 }
@@ -2704,6 +2704,7 @@ function pdfDlg(t, r) {
     ${r.tripUrl && t.planLink !== r.tripUrl ? `<label class="check"><input type="checkbox" name="tripLink" checked> Zapisz link do tego planu w Tripomatic – przycisk „Otwórz w Tripomatic” będzie w planie dni i na ekranie „Dziś”</label>` : ''}
     <label class="check"><input type="checkbox" name="titles" checked> Tytuły dni, np. „${esc(r.days[0]?.title || '')}”</label>
     <label class="check"><input type="checkbox" name="plan" checked> Miejsca do planu dni – z godzinami, czasem zwiedzania, opisami i mapą</label>
+    <label class="check"><input type="checkbox" name="geo" checked> Znajdź na mapie miejsca, których współrzędnych nie ma w PDF (OpenStreetMap)</label>
     <label class="check"><input type="checkbox" name="hotels" checked> Hotele w planie dnia – zameldowanie, wymeldowanie, start z noclegu i powrót</label>
     <label class="check"><input type="checkbox" name="moves" checked> Przejazdy (${moves.length}) – autobus, transport publiczny, samochód, z opisem trasy. Krótkie spacery pomijam.</label>
     ${hasOld ? `<label class="check"><input type="checkbox" name="replace" checked> Zaktualizuj plan według nowego PDF: kolejność, dni i miejsca jak w Tripomatic. Statusy rezerwacji i Twoje własne dopisane punkty zostaną.</label>
@@ -2732,7 +2733,7 @@ function applyPdf(t, fd) {
   if (replace) {
     // Tripomatic is the source of truth: drop every imported point, remember statuses to carry over
     (t.days || []).forEach(day => {
-      (day.entries || []).filter(e => e.place || e.role).forEach(e => { (carry[keyOf(e)] ||= []).push({book:e.book, itemId:e.itemId}); removeFrom(day.entries, e.id); });
+      (day.entries || []).filter(e => e.place || e.role).forEach(e => { (carry[keyOf(e)] ||= []).push({book:e.book, itemId:e.itemId, lat:e.lat, lon:e.lon, geo:e.geo}); removeFrom(day.entries, e.id); });
       touch(day);
     });
   }
@@ -2767,6 +2768,7 @@ function applyPdf(t, fd) {
         }
         const k = keyOf(e); if (have.has(k)) return; have.add(k);
         const c = carry[k]?.shift();
+        if (c && e.lat == null && c.lat != null && (c.geo === 'osm' || c.geo === 'manual')) Object.assign(e, {lat:c.lat, lon:c.lon, geo:c.geo});
         if (c) {
           if (c.book) e.book = c.book;
           if (c.itemId !== undefined) e.itemId = c.itemId;
@@ -2885,8 +2887,9 @@ function entryHtml(e, t, date, nums) {
   const canNav = e.lat != null || (e.place && t);
   const web = safeUrl(e.link) ? ` <a class="maplink" href="${esc(e.link)}" target="_blank" rel="noopener">${/booking\.com/i.test(e.link) ? 'booking' : 'strona'}</a>` : '';
   const nav = canNav && e.role !== 'move' ? ` <a class="maplink" href="${navUrl(e, t)}" target="_blank" rel="noopener" title="Nawigacja z Twojej lokalizacji">nawiguj</a>` : '';
+  const fix = date && e.lat == null && e.place && e.role !== 'move' ? ` <button type="button" class="linkbtn" data-act="geo-set" data-date="${date}" data-id="${e.id}">ustaw lokalizację</button>` : '';
   const onMap = e.lat != null && date ? ` <button type="button" class="linkbtn" data-act="map-focus" data-date="${date}" data-id="${e.id}">na mapie</button>` : '';
-  return `<span class="entry-txt">${badge}<span>${esc(e.text)}${nav}${onMap}${web}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span></span>`;
+  return `<span class="entry-txt">${badge}<span>${esc(e.text)}${nav}${onMap}${fix}${web}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span></span>`;
 }
 /* ========== in-app map: all places of a day, walking route, "nawiguj" per place ========== */
 const LEAFLET_SRC = [['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'], ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css']];
@@ -2949,7 +2952,8 @@ async function drawMap(date, focusId = '') {
         <b>${i + 1}. ${esc(e.text)}</b>${e.time ? ` <span class="pop-time">${esc(e.time)}</span>` : ''}
         ${!date ? `<div class="pop-sub">Dzień ${all.indexOf(day.date) + 1}, ${esc(fmtDate(day.date, {weekday:'short', day:'numeric', month:'short'}))}</div>` : ''}
         ${e.note ? `<div class="pop-sub">${esc(e.note.length > 110 ? e.note.slice(0, 110) + '…' : e.note)}</div>` : ''}
-        <div class="pop-actions"><a class="btn small primary" href="${navUrl(e, t)}" target="_blank" rel="noopener">Nawiguj</a>${web ? `<a class="btn small" href="${esc(web)}" target="_blank" rel="noopener">${/booking\.com/i.test(web) ? 'Booking' : 'Strona'}</a>` : ''}</div>
+        ${e.geo === 'osm' ? '<div class="pop-sub">Pozycja znaleziona automatycznie.</div>' : ''}
+        <div class="pop-actions"><a class="btn small primary" href="${navUrl(e, t)}" target="_blank" rel="noopener">Nawiguj</a><button type="button" class="btn small" data-act="geo-set" data-date="${day.date}" data-id="${e.id}">Popraw</button>${web ? `<a class="btn small" href="${esc(web)}" target="_blank" rel="noopener">${/booking\.com/i.test(web) ? 'Booking' : 'Strona'}</a>` : ''}</div>
       </div>`);
       bounds.push([e.lat, e.lon]);
       if (e.id === focusId) focusMarker = m;
@@ -2977,6 +2981,74 @@ async function drawMap(date, focusId = '') {
     } catch { ok = false; }
   }
   if (info && UI.map === M && M.date === date) info.textContent = km ? `Trasa piesza: ${numStr(km.toFixed(1))} km, ok. ${(h => h ? `${h} h${Math.round(min % 60) ? ' ' + Math.round(min % 60) + ' min' : ''}` : Math.max(1, Math.round(min)) + ' min')(Math.floor(min / 60))}${ok ? '' : ' (część odcinków w linii prostej)'}. Kliknij pinezkę, żeby nawigować.` : 'Kliknij pinezkę, żeby nawigować z Twojej lokalizacji.';
+}
+/* ========== finding coordinates of places (OpenStreetMap / Nominatim) ========== */
+const needsGeo = e => e.lat == null && e.geo !== 'none' && e.place && e.role !== 'move';
+function geoBox(t, day) {
+  let pts = mapPoints(day);
+  if (!pts.length) pts = (t.days || []).flatMap(mapPoints);
+  if (!pts.length) return null;
+  const lats = pts.map(p => p.lat), lons = pts.map(p => p.lon), m = .06;
+  return {s:Math.min(...lats) - m, n:Math.max(...lats) + m, w:Math.min(...lons) - m, e:Math.max(...lons) + m, c:{lat:(Math.min(...lats) + Math.max(...lats)) / 2, lon:(Math.min(...lons) + Math.max(...lons)) / 2}};
+}
+let GEO_LAST = 0;
+async function nominatim(q, box, bounded, limit = 1) {
+  const wait = 1100 - (now() - GEO_LAST); if (wait > 0) await new Promise(r => setTimeout(r, wait));   // usage policy: max 1 request per second
+  GEO_LAST = now();
+  const p = new URLSearchParams({format:'jsonv2', q, limit:String(limit), 'accept-language':'pl,en'});
+  if (box) { p.set('viewbox', `${box.w},${box.n},${box.e},${box.s}`); if (bounded) p.set('bounded', '1'); }
+  return (await fetchJSON('https://nominatim.openstreetmap.org/search?' + p)).map(x => ({lat:+x.lat, lon:+x.lon, label:x.display_name}));
+}
+async function geocodeEntry(t, day, e) {
+  const box = geoBox(t, day);
+  const clean = e.text.replace(/^[^\p{L}\d]+/u, '').trim();
+  let hit = box ? (await nominatim(clean, box, true))[0] : null;
+  if (!hit) {
+    const r = (await nominatim(`${clean}, ${t.destination || t.name || ''}`, box, false))[0];
+    // accept a wider search only if it lands reasonably close to some place of the trip
+    const tripPts = (t.days || []).flatMap(mapPoints);
+    if (r && (!tripPts.length || Math.min(...tripPts.map(p => distKm(p, r))) < 80)) hit = r;
+  }
+  return hit;
+}
+async function findMissingCoords(t, onlyDate = '') {
+  if (!navigator.onLine) return toast('Wyszukiwanie miejsc wymaga internetu');
+  const todo = (t.days || []).filter(d => !onlyDate || d.date === onlyDate).flatMap(d => (d.entries || []).filter(needsGeo).map(e => ({d, e})));
+  if (!todo.length) return toast('Wszystkie miejsca mają już współrzędne');
+  let ok = 0, i = 0;
+  for (const {d, e} of todo) {
+    i++; toast(`Szukam na mapie: ${e.text} (${i} z ${todo.length})…`);
+    try { const h = await geocodeEntry(t, d, e); if (h) { Object.assign(e, {lat:h.lat, lon:h.lon, geo:'osm'}); touch(e); touch(d); ok++; } } catch {}
+  }
+  commit({noRender:!!dlg.open});
+  toast(ok === todo.length ? `Znaleziono wszystkie miejsca: ${ok}` : `Znaleziono ${ok} z ${todo.length}. Pozostałe ustaw ręcznie przyciskiem „ustaw lokalizację” przy miejscu.`);
+}
+function parseCoords(str) {
+  const s = String(str || '');
+  const m = s.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) || s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) || s.match(/[?&](?:q|query|ll|destination|center)=(-?\d{1,2}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i) || s.match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);
+  if (!m) return null;
+  const lat = +m[1], lon = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? {lat, lon} : null;
+}
+function geoDlg(t, date, id) {
+  if (UI.map) { try { UI.map.map.remove(); } catch {} UI.map = null; dlg.classList.remove('dlg-map'); }
+  const day = (t.days || []).find(d => d.date === date), e = day?.entries?.find(x => x.id === id); if (!e) return;
+  const q = `${e.text.replace(/^[^\p{L}\d]+/u, '').trim()}${t.destination ? ', ' + t.destination : ''}`;
+  openDlg(`<form method="dialog" class="form" id="f-geo" data-trip="${t.id}" data-date="${date}" data-id="${id}">
+    <div class="dlg-head"><h2>Lokalizacja: ${esc(e.text)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    ${e.lat != null ? `<p class="small-note" style="margin:0">Teraz: ${e.lat.toFixed(5)}, ${e.lon.toFixed(5)}${e.geo === 'osm' ? ' (znalezione automatycznie)' : ''}.</p>` : ''}
+    <label>Szukaj w OpenStreetMap<span class="inline"><input name="q" value="${esc(q)}"><button type="button" class="btn small" data-act="geo-search">Szukaj</button></span></label>
+    <ul class="list" id="geo-results"></ul>
+    <label>Albo wklej link z Google Maps lub współrzędne<input name="coords" placeholder="np. 42.5068, 1.5223 albo pełny link google.com/maps/…"></label>
+    <p class="small-note" style="margin:-6px 0 0">W Google Maps przytrzymaj palec na miejscu – na górze pojawią się współrzędne do skopiowania. Krótkie linki maps.app.goo.gl trzeba najpierw otworzyć i skopiować pełny adres.</p>
+    <div class="dlg-foot">${e.lat != null ? '<button type="button" class="btn danger ghost" data-act="geo-clear">Usuń lokalizację</button>' : ''}<span class="grow"></span><button type="button" class="btn ghost" data-act="close-dlg">Anuluj</button><button class="btn primary">Zapisz</button></div>
+  </form>`);
+}
+function setEntryGeo(f, pos, how) {
+  const t = getTrip(f.dataset.trip), day = t?.days?.find(d => d.date === f.dataset.date), e = day?.entries?.find(x => x.id === f.dataset.id);
+  if (!e) return;
+  if (pos) Object.assign(e, {lat:pos.lat, lon:pos.lon, geo:how}); else { delete e.lat; delete e.lon; e.geo = 'none'; }
+  touch(e); touch(day); closeDlg(); commit(); toast(pos ? 'Zapisano lokalizację' : 'Usunięto lokalizację');
 }
 function dayRouteUrl(entries) {
   const p = entries.filter(e => e.lat != null).slice(0, 10).map(e => `${e.lat},${e.lon}`);
@@ -3379,6 +3451,20 @@ document.addEventListener('click', async e => {
       sel.forEach((i, k) => { const x = UI.parsed.items[i]; (tr.items ||= []).push(touch({id:uid(), c:now() + k, kind:UI.parsed.kind, status:'todo', unit:'total', splitAmong:[], paidBy:'', ...x, amount:parseNum(x.amount), currency:x.currency || tr.currency || 'PLN', group:UI.parsed.kind === 'option' ? x.title : ''})); });
       closeDlg(); commit(); refreshRates(); toast(`Dodano: ${sel.length}. Sprawdź dane w kosztach.`); break;
     }
+    case 'geo-find': if (t) { el.disabled = true; await findMissingCoords(t); } break;
+    case 'geo-set': { const tr = t || UI.map?.t; if (tr) geoDlg(tr, el.dataset.date, el.dataset.id); break; }
+    case 'geo-search': {
+      const f = $('#f-geo'), box = (() => { const tr = getTrip(f.dataset.trip); return geoBox(tr, tr.days.find(d => d.date === f.dataset.date)); })();
+      const ul = $('#geo-results'); ul.innerHTML = '<li class="muted">Szukam…</li>';
+      try {
+        let res = await nominatim(f.q.value, box, false, 5);
+        if (box) res = res.sort((a, b) => distKm(box.c, a) - distKm(box.c, b));
+        ul.innerHTML = res.length ? res.map(r => `<li><span style="font-size:.88rem">${esc(r.label)}${box ? ` <small class="muted">(${Math.round(distKm(box.c, r))} km od planu)</small>` : ''}</span><button type="button" class="btn small" data-act="geo-pick" data-lat="${r.lat}" data-lon="${r.lon}">Wybierz</button></li>`).join('') : '<li class="muted">Nic nie znaleziono. Spróbuj innej nazwy albo wklej współrzędne.</li>';
+      } catch { ul.innerHTML = '<li class="muted">Wyszukiwanie nie działa – sprawdź internet.</li>'; }
+      break;
+    }
+    case 'geo-pick': setEntryGeo($('#f-geo'), {lat:+el.dataset.lat, lon:+el.dataset.lon}, 'manual'); break;
+    case 'geo-clear': setEntryGeo($('#f-geo'), null); break;
     case 'map-open': if (t) mapDlg(t, el.dataset.date || ''); break;
     case 'map-focus': if (t) mapDlg(t, el.dataset.date, el.dataset.id); break;
     case 'map-day': drawMap(el.dataset.date); break;
@@ -3496,8 +3582,9 @@ document.addEventListener('submit', async e => {
   }
   if (f.id === 'f-pdf') {
     e.preventDefault();
-    const t = getTrip(f.dataset.trip), res = applyPdf(t, new FormData(f));
+    const fdp = new FormData(f), t = getTrip(f.dataset.trip), res = applyPdf(t, fdp);
     closeDlg(); commit(); refreshRates();
+    if (fdp.get('geo')) setTimeout(() => findMissingCoords(t), 2500);
     return toast(`Plan: ${res.n} ${plural(res.n, 'punkt', 'punkty', 'punktów')}${res.gone ? `, usunięto ${res.gone} ${plural(res.gone, 'miejsce', 'miejsca', 'miejsc')}` : ''}${res.tbGone ? `, z listy do zarezerwowania −${res.tbGone}` : ''}${res.b ? `, nowe rezerwacje: ${res.b}` : ''}`);
   }
   if (f.id === 'f-places') {
@@ -3521,6 +3608,12 @@ document.addEventListener('submit', async e => {
       touch(day);
     });
     closeDlg(); commit(); return toast(`Dodano do planu: ${n} ${plural(n, 'miejsce', 'miejsca', 'miejsc')}`);
+  }
+  if (f.id === 'f-geo') {
+    e.preventDefault();
+    const pos = parseCoords(f.coords.value);
+    if (!pos) return toast(f.coords.value.trim() ? 'Nie rozpoznałem współrzędnych w tym tekście' : 'Wybierz wynik wyszukiwania albo wklej współrzędne');
+    return setEntryGeo(f, pos, 'manual');
   }
   if (f.id === 'f-todo') {
     e.preventDefault();
