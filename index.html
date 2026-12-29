@@ -13,7 +13,7 @@
 <meta name="author" content="Tomasz Krępa">
 <meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
 <meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jibepSdrEx3+ORrxOgxkLFWM/dZAkgIJvL88IP0H7b4=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0+FSwsCImsURZEA9nmgISixltAj0TjbR3/uOGm6cu0U=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zwiedzajka">
 <title>Zwiedzajka – planer i kosztorys wyjazdów</title>
@@ -441,6 +441,20 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .book-sel.bk-topay{background:var(--coral-weak);color:var(--coral);border-color:transparent}
 .book-sel.bk-paid{background:var(--ok-weak);color:var(--ok);border-color:transparent}
 @media (max-width:560px){.entries li{grid-template-columns:48px 1fr auto}.entries li .book-sel{grid-column:2;justify-self:start}}
+
+/* my documents, info groups */
+.mydocs-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.mydocs-cat h4{margin:0 0 8px;font-size:.95rem}
+.mydocs-link{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink);margin:0 0 18px}
+.mydocs-link>span:first-child{font-size:1.6rem}
+.mydocs-link b{display:block}.mydocs-link small{color:var(--muted)}
+.mydocs-link .chev{margin-left:auto;color:var(--muted);font-size:1.4rem}
+.back-link{color:var(--sea-ink);text-decoration:none;font-size:.9rem}
+.info-chips{flex-wrap:wrap;flex:1}
+.info-chips .chip-menu{border-radius:99px}
+@media (max-width:700px){.info-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.info-chips .chip,.info-chips .chip-menu{white-space:nowrap;flex:none}}
+.info-sub{margin:18px 0 10px}
+.doc-count{font-size:.75rem;font-weight:600;color:var(--muted);margin-left:4px}
 
 /* comparing destinations */
 .ideas{margin:18px 0}
@@ -1012,6 +1026,7 @@ function mergeDB(L, R) {
   const o = {...R, ...L, app:'organizer-wycieczek', v:1, del, trips:mergeArr(L.trips, R.trips || [], del)};
   if (L.templates || R.templates) o.templates = mergeArr(L.templates || [], R.templates || [], del);
   if (L.ideas || R.ideas) o.ideas = mergeArr(L.ideas || [], R.ideas || [], del);
+  if (L.gdocs || R.gdocs) o.gdocs = mergeArr(L.gdocs || [], R.gdocs || [], del);
   return o;
 }
 
@@ -1275,6 +1290,11 @@ const IDB = {
   del(id) { return this.run('readwrite', s => s.delete(id)); },
   all() { return this.run('readonly', s => s.getAll()); }
 };
+const GLOBAL_ID = '_global';
+const GLOBAL = {id:GLOBAL_ID, name:'Moje dokumenty', get docs() { return DB.gdocs; }, set docs(v) { DB.gdocs = v; }};
+const docHost = id => id === GLOBAL_ID ? GLOBAL : getTrip(id);
+const docHosts = () => [...DB.trips, GLOBAL];
+const GDOC_CATS = [['id', '🪪', 'Dowody i paszporty'], ['insurance', '🛡️', 'Ubezpieczenia'], ['health', '💊', 'Zdrowie (EKUZ, szczepienia)'], ['cards', '💳', 'Prawo jazdy i karty'], ['other', '📁', 'Inne']];
 let DOCS = [];                       // files kept on this device (IndexedDB)
 const DOC_URLS = {};
 const docUrl = d => DOC_URLS[d.id] ||= URL.createObjectURL(d.blob);
@@ -1282,13 +1302,13 @@ const docsCloud = () => !!(CFG.docsToken && CFG.docsRepo);
 async function loadDocs() { try { DOCS = (await IDB.all()) || []; } catch { DOCS = []; } }
 // a document = metadata synced with the trip (t.docs) + encrypted file in a private GitHub repo + local copy
 function docsFor(tripId, itemId = '') {
-  const t = getTrip(tripId), metas = t?.docs || [], ids = new Set(metas.map(m => m.id));
+  const t = docHost(tripId), metas = t?.docs || [], ids = new Set(metas.map(m => m.id));
   const synced = metas.filter(m => (m.itemId || '') === itemId).map(m => { const l = DOCS.find(d => d.id === m.id); return l ? {...l, name:m.name, meta:m} : {id:m.id, tripId, itemId:m.itemId, name:m.name, type:m.type || '', size:m.size, meta:m, missing:true}; });
   const local = DOCS.filter(d => d.tripId === tripId && (d.itemId || '') === itemId && !ids.has(d.id) && !d.synced);
   return [...synced, ...local];
 }
 function findDoc(id) {
-  for (const t of DB.trips) {
+  for (const t of docHosts()) {
     const keys = new Set(['', ...(t.docs || []).map(m => m.itemId || ''), ...DOCS.filter(x => x.tripId === t.id).map(x => x.itemId || '')]);
     for (const k of keys) { const d = docsFor(t.id, k).find(x => x.id === id); if (d) return {t, d}; }
   }
@@ -1333,7 +1353,7 @@ async function uploadPending() {
   if (!docsCloud() || UPLOADING || !navigator.onLine) return;
   UPLOADING = true; let n = 0;
   try {
-    for (const t of DB.trips) for (const m of t.docs || []) {
+    for (const t of docHosts()) for (const m of t.docs || []) {
       if (!m.pending) continue;
       const l = DOCS.find(d => d.id === m.id); if (!l) continue;
       try { await uploadDoc(t, m, l.blob); n++; } catch {}
@@ -1395,8 +1415,8 @@ function storageBlock() {
     <p class="small-note" style="margin-top:8px">GitHub aktualizuje rozmiar repozytorium z opóźnieniem, a historia zawiera też usunięte pliki. <button type="button" class="copy" data-act="repo-refresh">Odśwież</button></p>
   </div>`;
 }
-async function addDocs(files, tripId, itemId) {
-  let n = 0; const t = getTrip(tripId), cloud = docsCloud() && t;
+async function addDocs(files, tripId, itemId, local = false) {
+  let n = 0; const t = docHost(tripId), cloud = docsCloud() && t && !local;
   for (const f of files) {
     let blob = f;
     if ((f.type || '').startsWith('image/') && f.size > 2.5e6) blob = await shrinkImage(f);
@@ -1528,6 +1548,7 @@ function render() {
   let html;
   if (r[0] === 't' && getTrip(r[1])) html = viewTrip(getTrip(r[1]), r[2] || 'koszty');
   else if (r[0] === 'ustawienia') html = viewSettings();
+  else if (r[0] === 'dokumenty') html = viewMyDocs();
   else if (r[0] === 'statystyki') html = viewStats();
   else if (r[0] === 'podglad') html = viewShare(r[1], r[2]);
   else if (r[0] === 'porownaj') html = viewCompare((r[1] || '').split(',').map(getTrip).filter(Boolean));
@@ -1630,6 +1651,22 @@ function planFromIdea(idea) {
   location.hash = `#/t/${t.id}/koszty`;
   toast('Utworzono wyjazd. Szacunki są na liście „Do zarezerwowania”. Ustaw daty w „Edytuj wyjazd”.');
 }
+function myDocsPanel(inTrip = false) {
+  const unsafe = docsCloud() && !CFG.pass;
+  const counts = GDOC_CATS.map(([k]) => docsFor(GLOBAL_ID, k).length);
+  return `<div class="mydocs">
+    <p class="small-note" style="margin:0 0 10px">Dokumenty, które przydają się na każdym wyjeździe. Są dostępne ze strony głównej i z zakładki Info każdego wyjazdu, także bez internetu.</p>
+    ${unsafe ? '<p class="note warn" style="margin:0 0 10px">Synchronizacja dokumentów jest włączona, ale dane w giście nie są zaszyfrowane hasłem. Zanim wyślesz do chmury skan dowodu albo paszportu, włącz szyfrowanie w Ustawieniach. Do tego czasu zapisuj je tylko na tym urządzeniu.</p>' : ''}
+    ${docsCloud() ? `<label class="check" style="margin:0 0 10px"><input type="checkbox" id="gdoc-sync"${unsafe ? '' : ' checked'}> ☁️ Synchronizuj nowe pliki z moimi urządzeniami (szyfrowane)</label>` : '<p class="small-note" style="margin:0 0 10px">📱 Pliki zostają tylko na tym urządzeniu. Żeby mieć je też na innych, połącz „Dokumenty w chmurze” w Ustawieniach i włącz szyfrowanie gista.</p>'}
+    <div class="mydocs-grid">${GDOC_CATS.map(([k, ico, name], n) => `<section class="mydocs-cat"><h4>${ico} ${name} <small class="muted">${counts[n] || ''}</small></h4>${docsBlock(GLOBAL_ID, k)}</section>`).join('')}</div>
+  </div>`;
+}
+function viewMyDocs() {
+  setTimeout(() => ensureDocsCached(GLOBAL), 0);
+  return `<div class="home-head"><div><a class="back-link" href="#/">‹ Wyjazdy</a><h1>Moje dokumenty</h1></div></div>
+    <section class="card">${myDocsPanel()}</section>
+    <p class="small-note" style="margin-top:12px">Bezpieczeństwo: na urządzeniu pliki są chronione blokadą telefonu. W chmurze każdy plik jest szyfrowany osobnym kluczem, a klucze są bezpieczne tylko przy zaszyfrowanym giście. Ustaw na telefonie blokadę ekranu i włącz dwuetapowe logowanie na GitHubie.</p>`;
+}
 function viewHome() {
   const today = localDate();
   const trips = [...DB.trips].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
@@ -1644,7 +1681,8 @@ function viewHome() {
       <p>Zacznij od pomysłu: dodaj kilka opcji lotów i noclegów, a zobaczysz orientacyjny koszt. Możesz też wczytać swój arkusz albo połączyć się z gistem, w którym rodzina ma już wyjazdy.</p>
       <div class="actions"><button class="btn primary" data-act="new-trip">Nowy wyjazd</button><button class="btn" data-act="pick-xlsx">Importuj arkusz .xlsx</button><a class="btn" href="#/ustawienia">Połącz synchronizację</a></div>
     </section>
-    ${ideasCard()}`;
+    ${ideasCard()}
+    <a class="card mydocs-link" href="#/dokumenty"><span>🪪</span><span><b>Moje dokumenty</b><small>Dowody, paszporty, ubezpieczenia – zawsze pod ręką</small></span><span class="chev">›</span></a>`;
   return `
     <div class="home-head"><div><h1>Wyjazdy</h1>${nextTripLine(upcoming)}</div><div class="actions">
       ${trips.length > 1 ? '<button class="btn" data-act="compare-pick">Porównaj</button>' : ''}
@@ -1656,6 +1694,7 @@ function viewHome() {
     ${upcoming.length ? `<div class="trip-grid">${upcoming.map(tripCard).join('')}</div>` : (ideas.length ? '' : '<p class="muted">Brak zaplanowanych wyjazdów.</p>')}
     ${ideas.length ? `<h2 class="sub">Pomysły</h2><div class="trip-grid">${ideas.map(tripCard).join('')}</div>` : ''}
     ${ideasCard()}
+    ${(n => `<a class="card mydocs-link" href="#/dokumenty"><span>🪪</span><span><b>Moje dokumenty</b><small>${n ? `${n} ${plural(n, 'plik', 'pliki', 'plików')}: dowody, paszporty, ubezpieczenia…` : 'Dowody, paszporty, ubezpieczenia – zawsze pod ręką na każdym wyjeździe'}</small></span><span class="chev">›</span></a>`)(GDOC_CATS.reduce((a, [k]) => a + docsFor(GLOBAL_ID, k).length, 0))}
     ${past.length ? `<h2 class="sub">Minione</h2><div class="trip-grid past">${past.map(tripCard).join('')}</div>` : ''}`;
 }
 function agenda() {
@@ -1809,6 +1848,7 @@ function moreSheet(t) {
     <div class="dlg-head"><h2>${esc(t.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <div class="sheet-grid">${[['podsumowanie', '📊', 'Podsumowanie'], ['info', 'ℹ️', 'Info i dokumenty'], ['zadania', '✅', 'Przygotowania'], ['rozliczenie', '🤝', 'Rozliczenie'], ['opcje', '⚖️', 'Opcje do porównania']].map(([k, ico, l]) => `<a class="sheet-item" href="#/t/${t.id}/${k}" data-act="close-dlg-link"><span>${ico}</span>${l}</a>`).join('')}
       <button type="button" class="sheet-item" data-act="search"><span>🔍</span>Szukaj</button>
+      <a class="sheet-item" href="#/dokumenty" data-act="close-dlg-link"><span>🪪</span>Moje dokumenty</a>
       <button type="button" class="sheet-item" data-act="edit-trip"><span>✏️</span>Edytuj wyjazd</button>
       <a class="sheet-item" href="#/ustawienia" data-act="close-dlg-link"><span>⚙️</span>Ustawienia</a>
       <a class="sheet-item" href="#/" data-act="close-dlg-link"><span>🧳</span>Wszystkie wyjazdy</a>
@@ -2204,9 +2244,16 @@ function tabPlan(t) {
     ${extra.length ? `<h2 class="sub">Poza datami wyjazdu</h2><div class="days">${extra.map(d => dayCard(t, d, null)).join('')}</div>` : ''}`;
 }
 
+const INFO_GROUPS = [['travel', '✈️', 'Loty i transport', c => c === 'flights' || c === 'transport'], ['stay', '🛏️', 'Noclegi', c => c === 'stay'], ['attr', '🎟️', 'Atrakcje', c => c === 'attractions'], ['other', '📦', 'Inne rezerwacje', c => !['flights', 'transport', 'stay', 'attractions'].includes(c)]];
 function tabInfo(t) {
-  const items = (t.items || []).filter(it => isCost(it) && (it.bookingRef || it.address || it.date || it.link || it.bookedVia || it.provider || docsFor(t.id, it.id).length))
+  const allItems = (t.items || []).filter(it => isCost(it) && (it.bookingRef || it.address || it.date || it.link || it.bookedVia || it.provider || docsFor(t.id, it.id).length))
     .sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')));
+  const cat = UI.infoCat || 'all';
+  setTimeout(() => ensureDocsCached(GLOBAL), 0);
+  const groupOf = it => INFO_GROUPS.find(g => g[3](it.category))[0];
+  const tripDocs = docsFor(t.id, '').length, myDocs = GDOC_CATS.reduce((a, [k]) => a + docsFor(GLOBAL_ID, k).length, 0);
+  const chips = [['all', '', 'Wszystko', allItems.length], ...INFO_GROUPS.map(([k, ico, name]) => [k, ico, name, allItems.filter(it => groupOf(it) === k).length]).filter(x => x[3]), ['tripdocs', '📄', 'Dokumenty wyjazdu', tripDocs], ['mine', '🪪', 'Moje dokumenty', myDocs]];
+  const items = ['all', 'tripdocs', 'mine'].includes(cat) ? allItems : allItems.filter(it => groupOf(it) === cat);
   const when = (d, tm) => d ? fmtDate(d, {weekday:'short', day:'numeric', month:'long'}) + (tm ? ', ' + tm : '') : (tm || '');
   const cards = items.map(it => {
     const c = catOf(it.category), link = safeUrl(it.link);
@@ -2221,16 +2268,18 @@ function tabInfo(t) {
     if (it.category === 'flights' && (it.bag || it.bagNote)) rows.push(['Bagaż', esc([BAGS[it.bag], it.bagNote].filter(Boolean).join(', '))]);
     if (it.note) rows.push(['Notatka', esc(it.note)]);
     const docs = docsFor(t.id, it.id);
-    return `<article class="card info-card"><h3>${c.ico} ${esc(it.title)}</h3>${it.provider ? `<p class="prov">${esc(it.provider)}</p>` : ''}
+    return `<article class="card info-card"><h3>${c.ico} ${esc(it.title)}${docs.length ? ` <small class="doc-count" title="Dokumenty">📎 ${docs.length}</small>` : ''}</h3>${it.provider ? `<p class="prov">${esc(it.provider)}</p>` : ''}
       <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       ${docs.length ? `<div style="margin-top:12px">${docsBlock(t.id, it.id)}</div>` : ''}
       <div class="actions" style="margin-top:12px">${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Otwórz rezerwację</a>` : ''}<button class="btn small ghost" data-act="edit-item" data-id="${it.id}">Edytuj</button></div>
     </article>`;
-  }).join('');
-  return `<div class="toolbar"><p class="small-note" style="max-width:60ch">Wszystkie rezerwacje w jednym miejscu, ułożone po kolei. Strona działa też bez internetu, jeśli aplikacja jest zainstalowana na telefonie.</p><div class="actions"><button class="btn small primary" data-act="offline-prep">📴 Przygotuj na offline</button><button class="btn small" data-act="export-ics">Do kalendarza (.ics)</button></div></div>
-    ${t.notes ? `<section class="card" style="margin-bottom:14px"><h3>Notatki do wyjazdu</h3><p style="margin:0;white-space:pre-wrap">${esc(t.notes)}</p></section>` : ''}
-    <section class="card" style="margin-bottom:14px"><h3>Dokumenty wyjazdu</h3><p class="small-note" style="margin-bottom:10px">${docsNote('Np. skan dowodu, polisa, bilety na wydarzenia.')} Dokumenty do konkretnej rezerwacji dodasz w jej edycji.</p>${docsBlock(t.id, '')}</section>
-    ${cards ? `<div class="info-grid">${cards}</div>` : `<section class="empty"><h2>Brak szczegółów rezerwacji</h2><p>Uzupełnij w kosztach numer rezerwacji, adres albo godziny, a pojawią się tutaj w kolejności wyjazdu.</p></section>`}
+  });
+  const cardFor = new Map(items.map((it, n) => [it.id, cards[n]]));
+  const grouped = cat === 'all' ? INFO_GROUPS.map(([k, ico, name]) => { const list = items.filter(it => groupOf(it) === k); return list.length ? `<h2 class="sub info-sub">${ico} ${name}</h2><div class="info-grid">${list.map(it => cardFor.get(it.id)).join('')}</div>` : ''; }).join('') : `<div class="info-grid">${items.map(it => cardFor.get(it.id)).join('')}</div>`;
+  const tripDocsCard = `<section class="card" style="margin-bottom:14px"><h3>📄 Dokumenty wyjazdu</h3><p class="small-note" style="margin-bottom:10px">${docsNote('Np. polisa na ten wyjazd, bilety na wydarzenia, plan w PDF.')} Dokumenty do konkretnej rezerwacji dodasz w jej edycji.</p>${docsBlock(t.id, '')}</section>`;
+  return `<div class="toolbar"><div class="chips info-chips">${chips.map(([k, ico, name, n]) => `<button class="chip${cat === k ? ' on' : ''}" data-act="info-cat" data-cat="${k}">${ico ? ico + ' ' : ''}${name}${n ? ` <small>${n}</small>` : ''}</button>`).join('')}${menu(['<button type="button" data-act="offline-prep">📴 Przygotuj na offline</button>', '<button type="button" data-act="export-ics">📅 Do kalendarza (.ics)</button>'], '⋯', 'chip-menu', 'Info')}</div></div>
+    ${cat === 'all' && t.notes ? `<section class="card" style="margin-bottom:14px"><h3>Notatki do wyjazdu</h3><p style="margin:0;white-space:pre-wrap">${esc(t.notes)}</p></section>` : ''}
+    ${cat === 'mine' ? `<section class="card">${myDocsPanel(true)}</section>` : cat === 'tripdocs' ? tripDocsCard : `${cat === 'all' ? tripDocsCard : ''}${items.length ? grouped : `<section class="empty"><h2>Brak szczegółów rezerwacji</h2><p>Uzupełnij w kosztach numer rezerwacji, adres albo godziny, a pojawią się tutaj w kolejności wyjazdu.</p></section>`}`}
     <p class="small-note" style="margin-top:14px">Numer alarmowy w całej Unii Europejskiej: <b>112</b>.</p>`;
 }
 
@@ -4256,6 +4305,7 @@ document.addEventListener('click', async e => {
     case 'day-jump': { (UI.dayOpen ||= {})[el.dataset.date] = true; render(); $('#day-' + el.dataset.date)?.scrollIntoView({block:'start', behavior:'smooth'}); break; }
     case 'days-all': { UI.dayOpen = {}; datesOf(t).forEach(d => UI.dayOpen[d] = el.dataset.open === '1'); render(); break; }
     case 'att-open': if (t) attentionDlg(t); break;
+    case 'info-cat': UI.infoCat = el.dataset.cat; render(); break;
     case 'idea-new': ideaDlg(); break;
     case 'idea-edit': { if (e.target.closest('a, [data-act=idea-plan]')) break; const i = (DB.ideas || []).find(x => x.id === el.dataset.id); if (i) ideaDlg(i); break; }
     case 'idea-plan': { const i = (DB.ideas || []).find(x => x.id === el.dataset.id); if (i) planFromIdea(i); break; }
@@ -4726,7 +4776,8 @@ document.addEventListener('submit', async e => {
 function handleAddDoc(el) {
     const files = [...el.files]; const tripId = el.dataset.trip, itemId = el.dataset.item; el.value = '';
     if (!files.length) return;
-    addDocs(files, tripId, itemId).then(n => {
+    const local = tripId === GLOBAL_ID && $('#gdoc-sync') && !$('#gdoc-sync').checked;
+    addDocs(files, tripId, itemId, local).then(n => {
       if (n) toast(`Zapisano na telefonie: ${n}`);
       const box = el.closest('.docs');
       if (box && box.isConnected) box.outerHTML = docsBlock(tripId, itemId);
