@@ -1,6 +1,6 @@
 {
-  "name": "Wycieczki – organizer i kosztorys",
-  "short_name": "Wycieczki",
+  "name": "Zwiedzajka – planer i kosztorys wyjazdów",
+  "short_name": "Zwiedzajka",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

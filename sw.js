@@ -1,7 +1,11 @@
+/*!
+ * Zwiedzajka – service worker
+ * © 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.
+ */
 // Service worker: aplikacja otwiera się bez internetu.
 // Strona i pliki aplikacji: najpierw sieć (żeby szybko dostać nową wersję), przy braku sieci kopia z pamięci.
 // Czcionki i biblioteka do arkuszy: najpierw pamięć. Zapytania do GitHuba i kursów walut zawsze idą do sieci.
-const CACHE = 'wycieczki-v11';
+const CACHE = 'zwiedzajka-v15';
 const SHARE = 'wycieczki-share';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -14,7 +18,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  // "Udostępnij → Wycieczki" on Android: keep the shared files for a moment and open the app
+  // "Udostępnij → Zwiedzajka" on Android: keep the shared files for a moment and open the app
   if (req.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/share-target')) {
     e.respondWith((async () => {
       try {

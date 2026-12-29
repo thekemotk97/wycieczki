@@ -1,12 +1,22 @@
 <!doctype html>
+<!--
+  Zwiedzajka – planer i kosztorys wyjazdów
+  Autor: Tomasz Krępa
+  © 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.
+  Kopiowanie, rozpowszechnianie i wykorzystywanie kodu lub jego części bez zgody autora jest zabronione.
+-->
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F6E74">
+<meta name="author" content="Tomasz Krępa">
+<meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
+<meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C+X7JICC2VpggtQtcUkvfaKTgPAgtKSVjt/TnHf+YmI=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Wycieczki">
-<title>Wycieczki – organizer i kosztorys</title>
+<meta name="apple-mobile-web-app-title" content="Zwiedzajka">
+<title>Zwiedzajka – planer i kosztorys wyjazdów</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧳</text></svg>">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -35,6 +45,7 @@
   }
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);padding-bottom:env(safe-area-inset-bottom,0px)}
 a{color:var(--sea-ink)}
@@ -392,6 +403,8 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .pass.compact{grid-template-columns:1fr;-webkit-mask:none;mask:none}
 .pass.compact .pass-right,.pass.compact .pass-actions,.pass.compact .pass-people{display:none}
 .pass.compact .pass-left{padding:14px 20px 16px}
+.pass.compact.keep-actions .pass-actions{display:flex;margin-top:10px}
+.pass.compact.keep-actions .pass-meta{margin-bottom:0}
 .pass.compact .dest{font-size:clamp(1.7rem,5vw,2.4rem);margin:6px 0}
 .today-head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .today-head .dn{font-family:var(--display);font-weight:800;color:var(--sea);font-size:1rem}
@@ -429,6 +442,148 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .book-sel.bk-paid{background:var(--ok-weak);color:var(--ok);border-color:transparent}
 @media (max-width:560px){.entries li{grid-template-columns:48px 1fr auto}.entries li .book-sel{grid-column:2;justify-self:start}}
 
+/* weather, print */
+.app-foot{text-align:center;color:var(--muted);font-size:.8rem;margin:24px 0 8px;line-height:1.6}
+.day-wx{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px;color:var(--muted);font-size:.88rem}
+.today-head .day-wx{margin:6px 0 0}
+#print{display:none}
+@media print{
+  body>*:not(#print){display:none!important}
+  #print{display:block;color:#000;font:11pt/1.4 system-ui,sans-serif}
+  #print h1{font-size:18pt;margin:0 0 2pt}#print h2{font-size:13pt;margin:14pt 0 4pt;border-bottom:1px solid #999;padding-bottom:2pt}
+  #print table{width:100%;border-collapse:collapse}#print td{border-bottom:1px solid #ddd;padding:3pt 4pt;vertical-align:top}
+  #print td:first-child{width:60pt;white-space:nowrap}#print .p-move td{color:#666;font-size:9pt}
+  #print .p-num{display:inline-block;min-width:14pt;text-align:center;border:1px solid #000;border-radius:7pt;font-size:8pt}
+  #print .p-meta{color:#444;margin:0 0 4pt}#print .p-day{break-inside:avoid-page}#print .p-foot{color:#777;font-size:8pt;margin-top:16pt}
+}
+
+/* compact plan rows */
+.entries.rows li.er{display:grid;grid-template-columns:56px 1fr;gap:4px 10px;align-items:start;cursor:pointer;padding:9px 4px}
+.entries.rows li.er:hover{background:color-mix(in srgb,var(--sea) 5%,transparent)}
+.entries.rows li.er.open{background:color-mix(in srgb,var(--sea) 7%,transparent);border-radius:10px}
+.entries.rows li.move{padding:4px 4px}
+.entries.rows li.move .er-name{color:var(--muted);font-size:.86rem}
+.er-line{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:8px;min-width:0}
+.er-name{font-weight:600;min-width:0;line-height:1.35}
+.er-line>.num-pin{margin-top:0}
+.er-sig{display:inline-flex;gap:8px;color:var(--muted);font-size:.8rem;font-weight:400;vertical-align:1px;margin-left:4px}
+.sig-warn{color:var(--coral)}
+.bk-chip{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.bk-chip.bk-tobook{background:var(--sun-weak);color:var(--sun)}.bk-chip.bk-topay{background:var(--coral-weak);color:var(--coral)}.bk-chip.bk-paid{background:var(--ok-weak);color:var(--ok)}
+.er-det{margin-top:8px;display:grid;gap:8px;cursor:default}
+.er-info{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:.86rem;color:var(--muted)}
+.er-info .warn{color:var(--coral);font-weight:600}
+.er-note{margin:0;font-size:.88rem;color:var(--ink-2,var(--muted));line-height:1.45}
+.er-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.er-actions .icon-btn{margin-left:auto}
+li.er.done .er-name{text-decoration:line-through;color:var(--muted)}
+.entries.rows.today-list li.er{grid-template-columns:74px 1fr}
+@media (max-width:560px){.entries.rows li.er{grid-template-columns:44px 1fr;padding:8px 2px}.entries.rows.today-list li.er{grid-template-columns:62px 1fr}.er-line{grid-template-columns:auto 1fr}.er-line .bk-chip{grid-column:2;justify-self:start}}
+/* collapsible days */
+.day.collapsed,.day.open{display:block;padding:0}
+.day-head{display:grid;grid-template-columns:44px 1fr auto 20px;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:14px 16px;cursor:pointer;color:var(--ink);font:inherit}
+.day-head .day-no{grid-row:auto;align-self:center;font:800 1.4rem/1 var(--display,var(--body));color:var(--sea-ink);text-align:center}
+.day-h{display:grid;min-width:0}.day-h b{font-size:1rem}.day-h span{color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-sum{display:flex;gap:10px;color:var(--muted);font-size:.82rem;white-space:nowrap}
+.chev{color:var(--muted)}
+.day.past .day-head{opacity:.7}
+.day-body{padding:0 16px 14px}
+.day-bar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;margin-bottom:6px;scrollbar-width:thin}
+.day-pill{position:relative;flex:none;display:grid;justify-items:center;min-width:46px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;color:var(--ink);font:inherit;line-height:1.1}
+.day-pill b{font-size:1rem}.day-pill small{font-size:.7rem;color:var(--muted)}
+.day-pill.on{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 10%,var(--surface))}
+.day-pill.today{box-shadow:inset 0 0 0 2px var(--sea)}
+.day-pill.past{opacity:.6}
+.day-pill.all{font-size:.72rem;color:var(--muted)}
+.day-pill .dot{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--coral)}
+.tm-note{margin:0 0 8px}
+/* menu */
+details.menu{position:relative;display:inline-block}
+details.menu>summary{list-style:none}
+details.menu>summary::-webkit-details-marker{display:none}
+.menu-body{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:250px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:grid}
+.menu-body>button,.menu-body>a{display:block;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font:inherit;font-size:.92rem;color:var(--ink);text-decoration:none;cursor:pointer}
+.menu-body>button:hover,.menu-body>a:hover{background:var(--field)}
+.menu-body .danger{color:var(--coral)}
+/* attention card */
+.attention{margin:0 0 14px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sun);border-radius:14px;padding:0 14px}
+.attention>summary{display:flex;justify-content:space-between;gap:10px;padding:12px 0;cursor:pointer;list-style:none}
+.attention>summary::-webkit-details-marker{display:none}
+.attention .list{margin:0 0 10px}
+/* segmented sub-views */
+.seg{display:inline-flex;gap:4px;padding:4px;background:var(--field);border-radius:12px;margin:0 0 14px}
+.seg a{padding:7px 14px;border-radius:9px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.9rem}
+.seg a.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* progress */
+#progress{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg,#fff);padding:10px 14px;border-radius:14px;box-shadow:var(--shadow);width:min(560px,calc(100% - 24px));font-size:.86rem}
+#progress-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#progress .pbar{width:90px;height:6px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden}
+#progress .pbar i{display:block;height:100%;background:var(--sea-weak,#9fd);width:0;transition:width .3s}
+#progress button{border:0;background:none;color:var(--sea-weak,#9fd);font-weight:800;cursor:pointer}
+/* bottom navigation (phones) */
+.bottom-nav{display:none}
+.sheet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.sheet-item{display:grid;justify-items:center;gap:4px;padding:14px 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-decoration:none;font:inherit;font-size:.88rem;cursor:pointer;text-align:center}
+.sheet-item span{font-size:1.4rem}
+@media (max-width:700px){
+  .bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bottom-nav a,.bottom-nav button{display:grid;justify-items:center;gap:1px;padding:6px 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:.7rem;text-decoration:none;cursor:pointer;border-radius:10px}
+  .bottom-nav span{font-size:1.25rem;line-height:1.1}
+  .bottom-nav .on{color:var(--sea-ink);background:color-mix(in srgb,var(--sea) 10%,transparent);font-weight:700}
+  nav.tabs{display:none}
+  .tab-body{padding-bottom:76px}
+  #toast,#progress{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .pass-actions details.menu .menu-body{left:0;right:auto}
+  .day-head{grid-template-columns:34px 1fr auto 16px;padding:12px}
+  .day-sum span:first-child{display:none}
+}
+
+/* plan entries: editing, meta, hours, next stop */
+.entry-name{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.entry-name:hover{text-decoration:underline;text-decoration-color:var(--sea)}
+.entry-meta{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--muted);font-size:.78rem;margin-top:1px}
+.hours{display:block;font-size:.78rem;color:var(--muted);margin-top:1px}
+.hours.warn{color:var(--coral);font-weight:600}
+.entries li.done .entry-name{text-decoration:line-through;color:var(--muted)}
+.done-chk{width:18px;height:18px;accent-color:var(--sea);vertical-align:-3px;margin-right:4px}
+.today-grid > .card:first-child{grid-column:1/-1}
+.entries.today-list li{grid-template-columns:76px 1fr auto}
+@media (max-width:560px){.entries.today-list li{grid-template-columns:60px 1fr}.entries.today-list li .book-sel{grid-column:2;justify-self:start}}
+.day-actions{margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.entry-move{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.next-card{margin-bottom:14px;border:2px solid var(--sea)}
+.next-card.done-all{border-color:var(--ok)}
+.next-top{display:flex;justify-content:space-between;gap:10px;font-size:.85rem}
+.next-label{font-weight:800;color:var(--sea-ink);text-transform:uppercase;letter-spacing:.04em;font-size:.78rem}
+.next-main{display:flex;gap:12px;align-items:flex-start;margin-top:6px}
+.next-main h3{font-size:1.35rem;margin:0}
+.next-main .num-pin{width:30px;height:30px;font-size:.9rem;margin-top:2px}
+.next-sub{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;color:var(--muted);font-size:.9rem}
+li.flash{animation:flash 2s ease}
+@keyframes flash{0%,40%{background:var(--sun-weak)}100%{background:transparent}}
+
+.tab-search{border:0;background:none;cursor:pointer;font-size:1rem;padding:8px 10px;margin-bottom:-1px;order:99}
+.search-hit{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 0;cursor:pointer;color:var(--ink)}
+.search-hit small{display:block;color:var(--muted);font-size:.8rem}
+.off-steps .ok{color:var(--ok);font-weight:600}.off-steps .warn{color:var(--coral);font-weight:600}
+.token-row{display:grid;gap:4px;margin:10px 0}
+.token-row input{max-width:220px}
+
+/* document preview */
+#docdlg{width:min(900px,calc(100% - 12px));height:min(92dvh,1100px);max-height:none;padding:0}
+#docdlg.dlg-full{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border-radius:0}
+.doc-dlg{display:flex;flex-direction:column;height:100%}
+.doc-dlg .dlg-head{padding:12px 16px 8px}
+#doc-view{flex:1;overflow:auto;margin:0 12px;background:#e9eded;border-radius:12px;padding:8px;touch-action:pan-x pan-y pinch-zoom;color:#142028}
+#doc-view img{display:block;max-width:100%;margin:0 auto;background:#fff}
+.pdf-page{display:block;width:100%;height:auto;margin:0 auto 8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.doc-actions{display:flex;gap:8px;align-items:flex-start;padding:10px 16px;flex-wrap:wrap}
+.doc-more{position:relative}
+.doc-more summary{list-style:none;cursor:pointer;color:var(--muted);font-size:.88rem;padding:9px 6px;font-weight:600}
+.doc-more summary::-webkit-details-marker{display:none}
+.doc-more[open] summary{color:var(--ink)}
+.doc-more-body{position:absolute;right:0;bottom:calc(100% + 6px);width:min(280px,80vw);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow);z-index:2}
+
 /* in-app map */
 .entry-txt{display:flex;gap:8px;align-items:flex-start;min-width:0}
 .entry-txt>span:last-child{min-width:0}
@@ -460,6 +615,8 @@ dialog.dlg-map{width:min(1100px,calc(100% - 12px));height:min(92dvh,900px);max-h
 code{background:var(--field);padding:1px 6px;border-radius:6px;font-size:.9em}
 hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 
+#toast.has-action{pointer-events:auto;display:flex;gap:14px;align-items:center}
+#toast button{border:0;background:transparent;color:var(--sea-weak);font-weight:800;cursor:pointer;padding:4px 2px;text-transform:uppercase;letter-spacing:.03em;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;font-weight:500}
 #toast.show{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion: reduce){#toast{transition:none}}
@@ -468,7 +625,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="brand" href="#/"><span aria-hidden="true">🧳</span> Wycieczki</a>
+  <a class="brand" href="#/"><span aria-hidden="true">🧳</span> Zwiedzajka</a>
   <span class="grow"></span>
   <button class="sync" id="sync" data-act="sync-click" data-s="off" title="Synchronizacja"><i class="dot"></i><span>Bez synchronizacji</span></button>
   <button class="icon-link" data-act="converter" aria-label="Przelicznik walut" title="Przelicznik walut">💱</button>
@@ -482,6 +639,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 </svg></div>
 <main id="app"></main>
 <dialog id="dlg"></dialog>
+<dialog id="docdlg" aria-label="Podgląd dokumentu"></dialog>
+<div id="print" aria-hidden="true"></div>
+<div id="progress" hidden><span id="progress-txt"></span><span class="pbar"><i id="progress-bar"></i></span><button type="button" data-act="progress-stop">Przerwij</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-xlsx" class="visually-hidden" accept=".xlsx,.xls,.ods,.csv" tabindex="-1">
 <input type="file" id="file-places" class="visually-hidden" accept=".pdf,.kml,.gpx,.xml,application/pdf,application/vnd.google-earth.kml+xml,application/gpx+xml" tabindex="-1">
@@ -489,6 +649,12 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 <datalist id="via-list"><option value="Booking.com"><option value="Airbnb"><option value="Bezpośrednio"><option value="Wizz Air"><option value="Ryanair"><option value="LOT"><option value="eSky"><option value="Expedia"><option value="Agoda"><option value="Hotels.com"><option value="GetYourGuide"><option value="Omio"><option value="FlixBus"><option value="Biuro podróży"></datalist>
 
 <script>
+/*!
+ * Zwiedzajka – planer i kosztorys wyjazdów
+ * Autor: Tomasz Krępa
+ * © 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.
+ */
+const APP = {name:'Zwiedzajka', version:'2026.12', author:'Tomasz Krępa', year:2026};
 'use strict';
 /* ========== helpers ========== */
 const $ = (s, r = document) => r.querySelector(s);
@@ -575,7 +741,19 @@ const UI = {filter:'all', focus:null};
 const saveCfg = () => LS.set(K_CFG, JSON.stringify(CFG));
 const saveLocal = () => LS.set(K_DATA, JSON.stringify(DB));
 const touch = o => { o.u = now(); return o; };
-function removeFrom(arr, id) { const i = arr.findIndex(x => x.id === id); if (i >= 0) arr.splice(i, 1); DB.del[id] = now(); }
+let UNDO = null;
+function removeFrom(arr, id) { const i = arr.findIndex(x => x.id === id); if (i >= 0) { const [it] = arr.splice(i, 1); if (UNDO) UNDO.push({arr, it, i}); } DB.del[id] = now(); }
+function bumpAll(o) { if (!o || typeof o !== 'object') return; if (o.id) o.u = now(); for (const k of ARR) (o[k] || []).forEach(bumpAll); }
+function collectIds(o, out = new Set()) { if (o?.id) out.add(o.id); for (const k of ARR) (o?.[k] || []).forEach(x => collectIds(x, out)); return out; }
+// run a deletion and offer "Cofnij" for a few seconds
+function withUndo(label, fn) {
+  UNDO = []; try { fn(); } finally { var list = UNDO; UNDO = null; }
+  commit();
+  if (list.length) toast(label, {action:'Cofnij', fn:() => {
+    list.reverse().forEach(({arr, it, i}) => { arr.splice(Math.min(i, arr.length), 0, it); delete DB.del[it.id]; collectIds(it).forEach(id => delete DB.del[id]); bumpAll(it); });
+    commit(); toast('Przywrócono');
+  }});
+}
 function commit(opts = {}) { DB.updatedAt = now(); saveLocal(); if (CFG.token && CFG.gistId) { CFG.pendingAt = now(); saveCfg(); } if (!opts.noRender) render(); scheduleSync(); }
 const getTrip = id => DB.trips.find(t => t.id === id);
 const currentTrip = () => { const r = route(); return r[0] === 't' ? getTrip(r[1]) : null; };
@@ -681,6 +859,7 @@ function calc(t) {
     s.total += tot; s.paid += pd; s.rest += tot - pd;
     const c = it.category || 'other';
     s.byCat[c] = (s.byCat[c] || 0) + tot; s.byCatEst[c] = (s.byCatEst[c] || 0) + tot;
+    (s.paidByCat ||= {})[c] = (s.paidByCat[c] || 0) + pd;
     const os = it.status === 'onsite' ? a : (it.status === 'deposit' && it.restOnsite ? a - paidOrig(t, it) : 0);
     if (os > 0) { const cur = it.currency || 'PLN'; s.onsite[cur] = (s.onsite[cur] || 0) + os; s.onsitePln += os * r; }
     if ((it.status === 'todo' || (it.status === 'deposit' && !it.restOnsite)) && tot - pd > 0.005) s.due.push({it, orig:a - paidOrig(t, it), v:tot - pd});
@@ -858,7 +1037,7 @@ async function publishShare(t, force = false) {
 async function publishShares() { for (const t of DB.trips) if (t.share?.gist) { try { await publishShare(t); } catch {} } }
 async function createShare(t) {
   const key = b64u(crypto.getRandomValues(new Uint8Array(32)));
-  const g = await gh('/gists', {method:'POST', body:JSON.stringify({description:'Wycieczki – podgląd tylko do odczytu', public:false, files:{[SHARE_FILE]:{content:'{}'}}})});
+  const g = await gh('/gists', {method:'POST', body:JSON.stringify({description:'Zwiedzajka – podgląd tylko do odczytu', public:false, files:{[SHARE_FILE]:{content:'{}'}}})});
   t.share = {gist:g.id, key, opts:{...SHARE_DEFAULTS, ...(UI.pendingShareOpts || {})}}; UI.pendingShareOpts = null; touch(t); commit({noRender:true});
   await publishShare(t, true);
 }
@@ -888,6 +1067,47 @@ async function loadShare(gid, key) {
   render();
 }
 
+/* ========== earlier versions from the gist history ========== */
+async function loadVersion(v) {
+  const g = await gh(`/gists/${CFG.gistId}/${v}`), f = g.files?.[FILE];
+  let c = f?.content; if (f?.truncated) c = await (await fetch(f.raw_url, {cache:'no-store'})).text();
+  let j = JSON.parse(c || '{}');
+  if (j.enc) { if (!CFG.pass) throw new Error('Ta wersja jest zaszyfrowana, a na tym urządzeniu nie ma hasła'); j = JSON.parse(await decryptEnv(j.enc, CFG.pass)); }
+  delete j.secrets;
+  return j;
+}
+const tripStats = t => { if (!t) return 'brak'; const n = (t.days || []).reduce((a, d) => a + (d.entries || []).length, 0), k = (t.items || []).length; return `${n} ${plural(n, 'punkt', 'punkty', 'punktów')} planu, ${k} ${plural(k, 'pozycja', 'pozycje', 'pozycji')} kosztów`; };
+async function versionsDlg() {
+  openDlg('<div class="form"><p class="muted" style="margin:0">Wczytuję historię…</p></div>');
+  try {
+    const list = await gh(`/gists/${CFG.gistId}/commits?per_page=50`);
+    openDlg(`<div class="form">
+      <div class="dlg-head"><h2>Wcześniejsze wersje</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+      <p class="small-note" style="margin:0">Wybierz wersję, żeby zobaczyć, co w niej było. Przed przywróceniem zapytam o potwierdzenie.</p>
+      <ul class="list">${list.map((c, i) => `<li><span>${esc(new Date(c.committed_at).toLocaleString('pl-PL', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}))}${i === 0 ? ' <small class="muted">(obecna)</small>' : ''}</span>${i ? `<button class="btn small" data-act="version-open" data-v="${c.version}">Zobacz</button>` : ''}</li>`).join('')}</ul>
+    </div>`);
+  } catch (e) { closeDlg(); toast(e.message); }
+}
+async function versionView(v) {
+  openDlg('<div class="form"><p class="muted" style="margin:0">Wczytuję wersję…</p></div>');
+  try {
+    const old = await loadVersion(v); UI.version = old;
+    const ids = new Set([...(old.trips || []).map(x => x.id), ...DB.trips.map(x => x.id)]);
+    openDlg(`<div class="form">
+      <div class="dlg-head"><h2>Wersja z historii</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+      <ul class="list">${[...ids].map(id => { const o = (old.trips || []).find(x => x.id === id), c = getTrip(id); return `<li><span><b>${esc((o || c).emoji || '🧳')} ${esc((o || c).name)}</b><br><small class="muted">W tej wersji: ${esc(tripStats(o))}<br>Teraz: ${esc(tripStats(c))}</small></span>${o ? `<button class="btn small" data-act="version-restore-trip" data-id="${id}">Przywróć ten wyjazd</button>` : ''}</li>`; }).join('')}</ul>
+      <div class="dlg-foot"><button type="button" class="btn ghost" data-act="versions">‹ Wróć do listy</button><span class="grow"></span><button type="button" class="btn danger ghost" data-act="version-restore-all">Przywróć wszystkie dane z tej wersji</button></div>
+    </div>`);
+  } catch (e) { closeDlg(); toast(e.message); }
+}
+function restoreTrip(old) {
+  const keep = collectIds(old), cur = getTrip(old.id);
+  if (cur) collectIds(cur).forEach(id => { if (!keep.has(id)) DB.del[id] = now(); });
+  const copy = JSON.parse(JSON.stringify(old)); bumpAll(copy); keep.forEach(id => delete DB.del[id]);
+  const i = DB.trips.findIndex(x => x.id === old.id);
+  if (i >= 0) DB.trips[i] = copy; else DB.trips.push(copy);
+}
+
 /* ========== GitHub Gist sync ========== */
 let syncing = false, syncAgain = null, syncTimer = null;
 function setSync(state, text) {
@@ -899,11 +1119,26 @@ function syncIdle() {
   if (CFG.lastError) return setSync('err', CFG.pendingAt ? 'Błąd – zmiany czekają' : 'Błąd synchronizacji');
   setSync('ok', (CFG.pass ? '🔒 ' : '') + (CFG.lastSync ? 'Zsynchronizowano ' + new Date(CFG.lastSync).toLocaleTimeString('pl-PL', {hour:'2-digit', minute:'2-digit'}) : 'Połączono'));
 }
+function noteTokenExp(r, key) {
+  const h = r.headers.get('github-authentication-token-expiration'); if (!h) return;
+  const d = new Date(h.replace(' UTC', 'Z').replace(' ', 'T'));
+  if (!isNaN(d) && CFG[key] !== localDate(d)) { CFG[key] = localDate(d); saveCfg(); }
+}
+function tokenWarnings() {
+  const out = [];
+  for (const [k, label, on] of [['tokenExp', 'Token GitHub do synchronizacji', !!CFG.token], ['docsTokenExp', 'Token do dokumentów', docsCloud()]]) {
+    if (!on || !CFG[k]) continue;
+    const days = Math.round((parseD(CFG[k]) - parseD(localDate())) / 864e5);
+    if (days <= 14) out.push({label, days, date:CFG[k]});
+  }
+  return out;
+}
 async function gh(path, opts = {}) {
   const r = await fetch('https://api.github.com' + path, {
     ...opts, cache:'no-store',
     headers:{'Authorization':'Bearer ' + CFG.token, 'Accept':'application/vnd.github+json', 'Content-Type':'application/json', 'X-GitHub-Api-Version':'2022-11-28'}
   });
+  noteTokenExp(r, 'tokenExp');
   if (!r.ok) {
     const msg = {401:'Token jest nieprawidłowy albo wygasł', 403:'GitHub odmówił dostępu (uprawnienia tokenu lub limit zapytań)', 404:'Nie znaleziono gista – sprawdź jego ID i czy token należy do właściciela'}[r.status] || ('GitHub zwrócił błąd ' + r.status);
     throw new Error(msg);
@@ -1034,6 +1269,7 @@ async function shrinkImage(file) {
 }
 async function ghDocs(path, opts = {}, raw = false, token = CFG.docsToken, repo = CFG.docsRepo) {
   const r = await fetch('https://api.github.com/repos/' + repo + path, {...opts, cache:'no-store', headers:{'Authorization':'Bearer ' + token, 'Accept':raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(opts.body ? {'Content-Type':'application/json'} : {})}});
+  noteTokenExp(r, 'docsTokenExp');
   if (!r.ok) { const e = new Error({401:'Token do dokumentów jest nieprawidłowy albo wygasł', 403:'Token nie ma uprawnienia Contents: Read and write do tego repozytorium', 404:'Nie znaleziono repozytorium albo pliku'}[r.status] || 'GitHub zwrócił błąd ' + r.status); e.status = r.status; throw e; }
   return raw ? new Uint8Array(await r.arrayBuffer()) : (r.status === 204 ? null : r.json());
 }
@@ -1163,6 +1399,27 @@ function docsBlock(tripId, itemId = '') {
   return `<div class="docs" data-trip="${tripId}" data-item="${itemId}">${list.map(d => `<span class="doc-wrap"><button type="button" class="doc-thumb" data-act="open-doc" data-id="${d.id}" title="${esc(d.name)}">${d.missing ? `<span>${d.meta?.pending ? '⏳' : '☁️'}<br>${esc(d.name)}</span>` : d.type.startsWith('image/') ? `<img src="${docUrl(d)}" alt="${esc(d.name)}">` : `<span>📄<br>${esc(d.name)}</span>`}</button><button type="button" class="doc-x" data-act="doc-x" data-id="${d.id}" aria-label="Usuń plik ${esc(d.name)}" title="Usuń plik">✕</button></span>`).join('')}
     <label class="doc-add">+ Zdjęcie lub PDF<input type="file" accept="image/*,application/pdf" multiple class="visually-hidden" data-change="add-doc" data-trip="${tripId}" data-item="${itemId}"></label></div>`;
 }
+const docdlg = document.getElementById('docdlg');
+docdlg.addEventListener('click', e => { if (e.target === docdlg) docdlg.close(); });
+docdlg.addEventListener('close', () => { docdlg.innerHTML = ''; docdlg.classList.remove('dlg-full'); });
+async function renderPdfPreview(blob, box) {
+  try {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()), isEvalSupported:false}).promise;
+    box.innerHTML = '';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (let p = 1; p <= doc.numPages; p++) {
+      if (!box.isConnected) return;
+      const page = await doc.getPage(p), base = page.getViewport({scale:1});
+      const vp = page.getViewport({scale:Math.max(1, (box.clientWidth - 16) / base.width) * dpr});
+      const c = document.createElement('canvas'); c.className = 'pdf-page'; c.width = vp.width; c.height = vp.height;
+      box.append(c);
+      await page.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+    }
+  } catch {
+    if (box.isConnected) box.innerHTML = '<p class="muted" style="padding:16px">Nie udało się wyświetlić podglądu. Przy pierwszym otwarciu PDF potrzebny jest internet. Możesz też użyć przycisku „Pobierz”.</p>';
+  }
+}
 async function openDoc(id) {
   const f = findDoc(id); if (!f) return;
   let {t, d} = f;
@@ -1174,18 +1431,35 @@ async function openDoc(id) {
     d = DOCS.find(x => x.id === id); if (!d) return toast('Nie udało się pobrać pliku');
     d = {...d, meta:f.d.meta};
   }
-  const url = docUrl(d);
-  openDlg(`<div class="form">
-    <div class="dlg-head"><h2 style="font-size:1.1rem;overflow-wrap:anywhere">${esc(d.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
-    ${d.type.startsWith('image/') ? `<div class="doc-view"><img src="${url}" alt="${esc(d.name)}"></div><p class="small-note">Przy bramce podkręć jasność ekranu, żeby skaner łatwiej odczytał kod.</p>` : `<p style="margin:0">Plik PDF, ${Math.round(d.size / 1024)} kB.</p>`}
-    <p class="small-note" style="margin:0">${d.meta ? (d.meta.pending ? '⏳ Czeka na wysłanie do Twojego prywatnego repozytorium.' : '☁️ Zsynchronizowany – zaszyfrowana kopia jest w Twoim prywatnym repozytorium.') : '📱 Tylko na tym telefonie.'}</p>
-    <div class="dlg-foot"><button type="button" class="btn danger ghost" data-act="del-doc" data-id="${d.id}">${d.meta ? 'Usuń wszędzie' : 'Usuń z telefonu'}</button><span class="grow"></span><a class="btn primary" href="${url}" target="_blank" rel="noopener" download="${esc(d.name)}">${d.type.startsWith('image/') ? 'Otwórz w pełnym rozmiarze' : 'Otwórz PDF'}</a></div>
-  </div>`);
+  const url = docUrl(d), img = d.type.startsWith('image/');
+  docdlg.innerHTML = `<div class="doc-dlg">
+    <div class="dlg-head"><h2 style="font-size:1.05rem;overflow-wrap:anywhere">${esc(d.name)}</h2><button type="button" class="icon-btn" data-act="doc-close" aria-label="Zamknij">✕</button></div>
+    <div class="doc-view" id="doc-view">${img ? `<img src="${url}" alt="${esc(d.name)}">` : '<p class="muted" style="padding:16px">Wczytuję podgląd…</p>'}</div>
+    <div class="doc-actions">
+      <button type="button" class="btn" data-act="doc-full">⛶ Pełny ekran</button>
+      <a class="btn" href="${url}" download="${esc(d.name)}">⬇ Pobierz</a>
+      <span class="grow"></span>
+      <details class="doc-more"><summary>Więcej</summary>
+        <div class="doc-more-body">
+          <p class="small-note" style="margin:0 0 8px">${d.meta ? (d.meta.pending ? '⏳ Czeka na wysłanie do Twojego prywatnego repozytorium.' : '☁️ Zsynchronizowany z Twoimi urządzeniami.') : '📱 Tylko na tym urządzeniu.'}</p>
+          <button type="button" class="btn small danger ghost" data-act="doc-del-ask">${d.meta ? 'Usuń wszędzie…' : 'Usuń z urządzenia…'}</button>
+          <div class="doc-del-confirm" hidden><p style="margin:8px 0">${d.meta ? 'Plik zniknie ze wszystkich urządzeń i z repozytorium.' : 'Plik zniknie z tego urządzenia.'} Na pewno?</p><span class="actions"><button type="button" class="btn small danger" data-act="doc-del" data-id="${d.id}">Tak, usuń</button><button type="button" class="btn small ghost" data-act="doc-del-cancel">Anuluj</button></span></div>
+        </div>
+      </details>
+    </div>
+    ${img ? '<p class="small-note" style="margin:0 16px 12px">Przy bramce podkręć jasność ekranu, żeby skaner łatwiej odczytał kod.</p>' : ''}
+  </div>`;
+  if (!docdlg.open) docdlg.showModal();
+  if (!img) renderPdfPreview(d.blob, $('#doc-view'));
 }
 
 /* ========== UI basics ========== */
 let toastTimer;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+function toast(msg, o = {}) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('has-action', !!o.action);
+  if (o.action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = o.action; b.onclick = () => { t.classList.remove('show'); o.fn(); }; t.append(b); }
+  t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), o.action ? 6000 : 2800);
+}
 const dlg = $('#dlg');
 let dlgResolve = null;
 function openDlg(html, mount) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); mount?.(dlg); const f = dlg.querySelector('[autofocus]'); f?.focus(); }
@@ -1226,7 +1500,9 @@ function render() {
   $('#app').innerHTML = html;
   window.scrollTo(0, y);
   if (UI.focus) { $(UI.focus)?.focus(); UI.focus = null; }
+  if (UI.flash && now() < UI.flash.until) { const el = $('#e-' + UI.flash.id); if (el) { if (!UI.flash.done) el.scrollIntoView({block:'center'}); UI.flash.done = true; el.classList.add('flash'); } }
   if (r[0] === 't' && docsCloud()) setTimeout(() => ensureDocsCached(getTrip(r[1])), 0);
+  if (r[0] === 't' && getTrip(r[1])) setTimeout(() => ensureWeather(getTrip(r[1])), 0);
   if (r[0] === 'ustawienia' && docsCloud()) setTimeout(() => loadRepoInfo(), 0);
 }
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/udostepnione')) return receiveShared(); render(); window.scrollTo(0, 0); });
@@ -1274,9 +1550,10 @@ function agenda() {
       if (it.category === 'flights' && it.date && it.date >= today && it.date <= until) out.push({d:it.date, ico:'✈️', txt:`${it.title}${it.time ? ', ' + it.time : ''}`, t, tab:'info'});
     }
   }
+  tokenWarnings().forEach(w => out.push({d:w.date, ico:'🔑', txt:`${w.label} ${w.days < 0 ? 'wygasł' : 'wygasa'} – trzeba wygenerować nowy i wkleić w`, t:null}));
   out.sort((a, b) => a.d.localeCompare(b.d));
   if (!out.length) return '';
-  return `<section class="card agenda"><h3>Najbliższe sprawy</h3><ul class="list">${out.slice(0, UI.agendaAll ? 30 : 5).map(x => { const di = dueInfo(x.d); return `<li><span class="d ${di.cls === 'late' ? 'late' : ''}">${esc(di.txt)}</span><span>${x.ico} ${esc(x.txt)}${DB.trips.length > 1 ? ` <a href="#/t/${x.t.id}/${x.tab}">${esc(x.t.emoji || '🧳')} ${esc(x.t.name)}</a>` : ''}</span></li>`; }).join('')}</ul>${out.length > 5 ? `<button class="btn small ghost" style="margin-top:8px" data-act="agenda-toggle">${UI.agendaAll ? 'Pokaż mniej' : `Pokaż wszystkie (${out.length})`}</button>` : ''}</section>`;
+  return `<section class="card agenda"><h3>Najbliższe sprawy</h3><ul class="list">${out.slice(0, UI.agendaAll ? 30 : 5).map(x => { const di = dueInfo(x.d); return `<li><span class="d ${di.cls === 'late' ? 'late' : ''}">${esc(di.txt)}</span><span>${x.ico} ${esc(x.txt)}${!x.t ? ' <a href="#/ustawienia">Ustawienia</a>' : DB.trips.length > 1 ? ` <a href="#/t/${x.t.id}/${x.tab}">${esc(x.t.emoji || '🧳')} ${esc(x.t.name)}</a>` : ''}</span></li>`; }).join('')}</ul>${out.length > 5 ? `<button class="btn small ghost" style="margin-top:8px" data-act="agenda-toggle">${UI.agendaAll ? 'Pokaż mniej' : `Pokaż wszystkie (${out.length})`}</button>` : ''}</section>`;
 }
 function nextTripLine(list) {
   const n = list.find(t => t.start);
@@ -1295,8 +1572,41 @@ function tripCard(t) {
 }
 
 /* ========== views: trip ========== */
-const TABS = [['koszty','Koszty'],['opcje','Opcje'],['podsumowanie','Podsumowanie'],['plan','Plan dni'],['info','Info'],['zadania','Zadania'],['checklista','Pakowanie'],['rozliczenie','Rozliczenie']];
+const TABS = [['koszty','Koszty'],['podsumowanie','Podsumowanie'],['plan','Plan dni'],['info','Info'],['zadania','Przygotowania'],['rozliczenie','Rozliczenie']];
+const TAB_OF = {opcje:'koszty', checklista:'zadania'};
 const isOngoing = t => !!(t.start && t.end && t.start <= localDate() && localDate() <= t.end);
+function nextCard(t, day, D, entries, nums) {
+  const stops = entries.filter(e => e.role !== 'move' && e.role !== 'hotel-stay-start');
+  if (!stops.length) return '';
+  const left = stops.filter(e => !e.done), next = left[0], after = left[1], done = stops.length - left.length;
+  if (!next) return `<section class="card next-card done-all"><b>✓ Na dziś wszystko zwiedzone</b> <span class="muted">(${done} z ${stops.length})</span></section>`;
+  const hi = hoursInfo(next, D), n = nums.map.get(next.id);
+  return `<section class="card next-card">
+    <div class="next-top"><span class="next-label">${done ? 'Następny punkt' : 'Pierwszy punkt'}</span><span class="muted">${done} z ${stops.length} zwiedzone</span></div>
+    <div class="next-main">${n ? `<span class="num-pin" style="background:${nums.color}">${n}</span>` : ''}<div><h3>${esc(next.text)}</h3>
+      <p class="next-sub">${[next.time ? `🕐 ${esc(next.time)}` : '', next.dur ? `⏱ ${esc(next.dur)}` : '', next.visit ? `${VISIT_ICO[next.visit]} ${VISITS[next.visit]}` : '', hi ? `🕒 ${hi.state === 'closed' ? 'dziś zamknięte' : 'otwarte ' + esc(hi.txt)}` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>
+      ${hi?.warn ? `<p class="hours warn" style="margin:4px 0 0">⚠️ ${esc(hi.warn)} <a class="maplink" href="${googleHoursUrl(next, t)}" target="_blank" rel="noopener">sprawdź w Google</a></p>` : ''}
+    </div></div>
+    <div class="big-actions"><a class="btn primary" href="${navUrl(next, t)}" target="_blank" rel="noopener">🧭 Nawiguj</a><button class="btn" data-act="entry-done-btn" data-date="${D}" data-id="${next.id}">✓ Zwiedzone</button>${next.lat != null ? `<button class="btn ghost" data-act="map-focus" data-date="${D}" data-id="${next.id}">Na mapie</button>` : ''}</div>
+    ${after ? `<p class="small-note" style="margin-top:10px">Potem: <b>${esc(after.text)}</b>${after.time ? ', ' + esc(after.time) : ''}</p>` : ''}
+  </section>`;
+}
+function searchDlg(t) {
+  openDlg(`<div class="form" id="f-search" data-trip="${t.id}">
+    <div class="dlg-head"><h2>Szukaj w wyjeździe</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <input id="search-q" placeholder="np. Picasso, numer rezerwacji, adres…" autocomplete="off" autofocus>
+    <ul class="list" id="search-res"><li class="muted">Wpisz co najmniej 2 litery.</li></ul>
+  </div>`);
+}
+function runSearch(t, q) {
+  const n = normName(q), res = [], dates = datesOf(t), has = (...xs) => normName(xs.filter(Boolean).join(' ')).includes(n);
+  if (n.length < 2) return '<li class="muted">Wpisz co najmniej 2 litery.</li>';
+  (t.days || []).forEach(d => (d.entries || []).forEach(e => { if (has(e.text, e.note)) res.push(`<li><button class="search-hit" data-act="search-entry" data-date="${d.date}" data-id="${e.id}"><b>📍 ${esc(e.text)}</b><small>Plan: ${dates.includes(d.date) ? `dzień ${dates.indexOf(d.date) + 1}, ` : ''}${esc(fmtDate(d.date, {weekday:'short', day:'numeric', month:'short'}))}${e.time ? ', ' + esc(e.time) : ''}</small></button></li>`); }));
+  (t.items || []).forEach(i => { if (has(i.title, i.provider, i.bookingRef, i.address, i.note, i.bookedVia, i.group)) res.push(`<li><button class="search-hit" data-act="search-item" data-id="${i.id}"><b>${catOf(i.category).ico} ${esc(i.title)}</b><small>${isOpt(i) ? 'Opcja' : isTB(i) ? 'Do zarezerwowania' : 'Koszt, ' + esc(STATUS[i.status] || '')}${i.bookingRef ? ', nr ' + esc(i.bookingRef) : ''}${i.date ? ', ' + esc(fmtDate(i.date)) : ''}</small></button></li>`); });
+  (t.todos || []).forEach(x => { if (has(x.text)) res.push(`<li><button class="search-hit" data-act="search-tab" data-tab="zadania"><b>☑️ ${esc(x.text)}</b><small>Zadanie${x.due ? ', ' + esc(fmtDate(x.due)) : ''}</small></button></li>`); });
+  (t.checklist || []).forEach(x => { if (has(x.text, x.group)) res.push(`<li><button class="search-hit" data-act="search-tab" data-tab="checklista"><b>🧳 ${esc(x.text)}</b><small>Pakowanie, ${esc(x.group || '')}</small></button></li>`); });
+  return res.length ? res.slice(0, 60).join('') : '<li class="muted">Nic nie znaleziono.</li>';
+}
 function tabToday(t) {
   const dates = datesOf(t), r = route();
   const D = r[3] && dates.includes(r[3]) ? r[3] : (dates.includes(localDate()) ? localDate() : dates[0]);
@@ -1322,12 +1632,13 @@ function tabToday(t) {
   const label = D === today ? 'Dziś' : D === addDays(today, 1) ? 'Jutro' : D === addDays(today, -1) ? 'Wczoraj' : '';
   return `
   <div class="today-head">
-    <div><div class="dn">Dzień ${idx + 1} z ${dates.length}${label ? ', ' + label.toLowerCase() : ''}</div><h2>${esc(fmtDate(D, {weekday:'long', day:'numeric', month:'long'}))}</h2>${day?.title ? `<p>${esc(day.title)}</p>` : ''}</div>
+    <div><div class="dn">Dzień ${idx + 1} z ${dates.length}${label ? ', ' + label.toLowerCase() : ''}</div><h2>${esc(fmtDate(D, {weekday:'long', day:'numeric', month:'long'}))}</h2>${day?.title ? `<p>${esc(day.title)}</p>` : ''}${(() => { const w = weatherOf(t, day, D), ss = sunsetOf(t, day, D); return w || ss ? `<p class="day-wx">${w ? `<span>${wxText(w)}, ${esc(w.txt)}</span>` : ''}${ss ? `<span>🌇 zachód ${ss}</span>` : ''}</p>` : ''; })()}</div>
     <div class="actions">${idx > 0 ? `<a class="btn small" href="#/t/${t.id}/dzis/${dates[idx - 1]}">‹ Poprzedni</a>` : ''}${D !== today && dates.includes(today) ? `<a class="btn small" href="#/t/${t.id}/dzis">Dziś</a>` : ''}${idx < dates.length - 1 ? `<a class="btn small" href="#/t/${t.id}/dzis/${dates[idx + 1]}">Następny ›</a>` : ''}</div>
   </div>
+  ${nextCard(t, day, D, entries, nums)}
   <div class="today-grid">
     <section class="card"><h3>Plan dnia</h3>
-      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, D, nums)}${bookSel(t, day, e)}</li>`).join('')}</ul>` : '<p class="muted">Brak punktów planu na ten dzień.</p>'}
+      ${entries.length ? `<ul class="entries rows today-list">${entries.map(e => entryRow(t, day, e, D, nums, true)).join('')}</ul>` : '<p class="muted">Brak punktów planu na ten dzień.</p>'}
       ${entries.some(e => e.lat != null) ? `<div class="big-actions"><button class="btn small primary" data-act="map-open" data-date="${D}">🗺️ Mapa dnia</button>${dayRouteUrl(entries) ? `<a class="btn small ghost" href="${dayRouteUrl(entries)}" target="_blank" rel="noopener">Trasa w Google Maps</a>` : ''}</div>` : ''}
       <form class="add-line" data-form="add-entry" data-date="${D}"><input type="time" name="time" aria-label="Godzina"><input name="text" placeholder="Dodaj punkt" aria-label="Punkt planu" required><button class="btn small">Dodaj</button></form>
       ${safeUrl(t.planLink) ? `<div class="big-actions"><a class="btn small" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a></div>` : ''}
@@ -1360,13 +1671,53 @@ function tabToday(t) {
     ${tomorrow.length ? `<section class="card"><h3>${D === today ? 'Jutro' : 'Następnego dnia'}</h3><ul class="list">${tomorrow.map(x => `<li><span>${x}</span></li>`).join('')}</ul></section>` : ''}
   </div>`;
 }
+function subNav(t, s, tab) {
+  const pairs = (TAB_OF[tab] || tab) === 'koszty' ? [['koszty', 'Koszty'], ['opcje', `Opcje do porównania${s.groups ? ` (${s.groups})` : ''}`]] : [['zadania', `Zadania${(t.todos || []).some(x => !x.done) ? ` (${t.todos.filter(x => !x.done).length})` : ''}`], ['checklista', 'Pakowanie']];
+  return `<div class="seg" role="tablist">${pairs.map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === tab ? 'on' : ''}" role="tab">${esc(l)}</a>`).join('')}</div>`;
+}
+function bottomNav(t, tab) {
+  const cur = TAB_OF[tab] || tab;
+  const items = [['dzis', '☀️', 'Dziś'], ['plan', '🗓️', 'Plan'], ['mapa', '🗺️', 'Mapa'], ['koszty', '💶', 'Koszty'], ['wiecej', '☰', 'Więcej']];
+  return `<nav class="bottom-nav" aria-label="Nawigacja wyjazdu">${items.map(([k, ico, l]) => k === 'mapa' ? `<button type="button" data-act="map-open"${datesOf(t).includes(localDate()) ? ` data-date="${localDate()}"` : ''}><span>${ico}</span>${l}</button>` : k === 'wiecej' ? `<button type="button" data-act="more-sheet" class="${['podsumowanie', 'info', 'zadania', 'rozliczenie'].includes(cur) ? 'on' : ''}"><span>${ico}</span>${l}</button>` : `<a href="#/t/${t.id}/${k}" class="${cur === k ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('')}</nav>`;
+}
+function moreSheet(t) {
+  openDlg(`<div class="form sheet">
+    <div class="dlg-head"><h2>${esc(t.name)}</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <div class="sheet-grid">${[['podsumowanie', '📊', 'Podsumowanie'], ['info', 'ℹ️', 'Info i dokumenty'], ['zadania', '✅', 'Przygotowania'], ['rozliczenie', '🤝', 'Rozliczenie'], ['opcje', '⚖️', 'Opcje do porównania']].map(([k, ico, l]) => `<a class="sheet-item" href="#/t/${t.id}/${k}" data-act="close-dlg-link"><span>${ico}</span>${l}</a>`).join('')}
+      <button type="button" class="sheet-item" data-act="search"><span>🔍</span>Szukaj</button>
+      <a class="sheet-item" href="#/ustawienia" data-act="close-dlg-link"><span>⚙️</span>Ustawienia</a>
+      <a class="sheet-item" href="#/" data-act="close-dlg-link"><span>🧳</span>Wszystkie wyjazdy</a>
+    </div>
+  </div>`);
+}
+// everything that needs attention, in one place
+function attentionItems(t) {
+  const today = localDate(), soon = addDays(today, 14), out = [];
+  if (t.end && t.end < today) return out;
+  for (const it of (t.items || []).filter(isTB)) out.push({ico:'🎫', d:it.bookBy || '', txt:`Zarezerwować: ${it.title}${it.bookBy ? ` (do ${fmtDate(it.bookBy)})` : ''}`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
+  for (const it of (t.items || []).filter(isCost)) {
+    if ((it.status === 'todo' || it.status === 'deposit') && it.due && it.due <= soon) out.push({ico:'💳', d:it.due, txt:`Zapłacić: ${it.title} (do ${fmtDate(it.due)})`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
+    if (it.freeCancel && it.freeCancel >= today && it.freeCancel <= addDays(today, 7)) out.push({ico:'⏳', d:it.freeCancel, txt:`Bezpłatna anulacja tylko do ${fmtDate(it.freeCancel)}: ${it.title}`, act:`data-act="edit-item" data-id="${it.id}"`, btn:'Szczegóły'});
+  }
+  for (const d of t.days || []) for (const e of d.entries || []) { const h = e.role !== 'move' ? hoursInfo(e, d.date) : null; if (h?.warn) out.push({ico:'⚠️', d:d.date, txt:`${e.text}, ${fmtDate(d.date, {weekday:'short', day:'numeric', month:'short'})}: ${h.warn}`, act:`data-act="att-entry" data-date="${d.date}" data-id="${e.id}"`, btn:'Pokaż'}); }
+  const miss = (t.days || []).reduce((a, d) => a + (d.entries || []).filter(needsGeo).length, 0);
+  if (miss) out.push({ico:'📍', d:'', txt:`${miss} ${plural(miss, 'miejsce nie ma', 'miejsca nie mają', 'miejsc nie ma')} współrzędnych, więc nie widać ich na mapie`, act:'data-act="geo-find"', btn:'Znajdź'});
+  tokenWarnings().forEach(w => out.push({ico:'🔑', d:w.date, txt:`${w.label} ${w.days < 0 ? 'wygasł' : `wygasa za ${w.days} dni`}`, act:'data-act="go-settings"', btn:'Ustawienia'}));
+  return out.sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
+}
+function attention(t, s) {
+  const list = attentionItems(t); if (!list.length) return '';
+  return `<details class="attention"${UI.attOpen ? ' open' : ''}><summary data-act="att-toggle"><span>⚠️ Do ogarnięcia: <b>${list.length}</b></span><span class="muted">${UI.attOpen ? 'zwiń' : 'pokaż'}</span></summary>
+    <ul class="list">${list.slice(0, 40).map(x => `<li><span>${x.ico} ${esc(x.txt)}</span><button type="button" class="btn small" ${x.act}>${x.btn}</button></li>`).join('')}</ul></details>`;
+}
 function viewTrip(t, tab) {
+  if (isOngoing(t) && !t.plan0) { const s0 = calc(t); t.plan0 = {at:localDate(), total:s0.est, byCat:{...s0.byCatEst}}; touch(t); saveLocal(); scheduleSync(); }
   const s = calc(t), pct = s.total ? Math.min(100, s.paid / s.total * 100) : 0;
   const body = {dzis:tabToday, koszty:tabCosts, opcje:tabOptions, zadania:tabTodos, podsumowanie:tabSummary, plan:tabPlan, info:tabInfo, checklista:tabCheck, rozliczenie:tabSplit}[tab] || tabCosts;
   const meta = [t.destination, dateRange(t), countdown(t)].filter(Boolean);
   const st = stageOf(t);
   return `
-  <section class="pass${tab === 'dzis' ? ' compact' : ''}">
+  <section class="pass${tab === 'dzis' ? ' compact' : ['koszty', 'podsumowanie'].includes(tab) ? '' : ' compact keep-actions'}">
     <svg class="pass-art" viewBox="0 0 800 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M40 280 Q330 40 760 70" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"/><path transform="translate(520 76) rotate(-8) scale(1.2)" fill="rgba(255,255,255,.16)" d="M14 0 C14 -2 12 -3 9 -3 L3 -3 L-5 -13 L-9 -13 L-5 -3 L-11 -3 L-14 -7 L-17 -7 L-15 0 L-17 7 L-14 7 L-11 3 L-5 3 L-9 13 L-5 13 L3 3 L9 3 C12 3 14 2 14 0 Z"/></svg>
     <div class="pass-left">
       <a class="back" href="#/">‹ Wszystkie wyjazdy</a>
@@ -1375,11 +1726,8 @@ function viewTrip(t, tab) {
       ${(t.people || []).length ? `<ul class="pass-people">${t.people.map(p => `<li>${esc(p.name)}</li>`).join('')}</ul>` : (t.persons > 1 ? `<ul class="pass-people"><li>${t.persons} os.</li></ul>` : '')}
       <div class="pass-actions">
         <button class="btn small on-dark" data-act="edit-trip">Edytuj wyjazd</button>
-        <button class="btn small on-dark" data-act="share">${t.share ? 'Podgląd: link aktywny' : 'Udostępnij podgląd'}</button>
-        <button class="btn small on-dark" data-act="export-ics">Do kalendarza</button>
-        <button class="btn small on-dark" data-act="export-trip">Eksportuj .xlsx</button>
-        <button class="btn small on-dark" data-act="dup-trip">Duplikuj</button>
-        <button class="btn small on-dark" data-act="del-trip">Usuń</button>
+        ${t.share ? '<button class="btn small on-dark" data-act="share">Podgląd: link aktywny</button>' : ''}
+        ${menu([t.share ? '' : '<button type="button" data-act="share">👀 Udostępnij podgląd dla rodziny</button>', '<button type="button" data-act="export-ics">📅 Do kalendarza (.ics)</button>', '<button type="button" data-act="export-trip">📊 Eksportuj do Excela</button>', '<button type="button" data-act="dup-trip">⧉ Duplikuj wyjazd</button>', '<button type="button" data-act="del-trip" class="danger">🗑 Usuń wyjazd</button>'], '⋯ Więcej').replace('class="btn small"', 'class="btn small on-dark"')}
       </div>
     </div>
     <div class="pass-right">
@@ -1390,8 +1738,11 @@ function viewTrip(t, tab) {
       <div class="barcode" aria-hidden="true"></div>
     </div>
   </section>
-  <nav class="tabs">${(isOngoing(t) || tab === 'dzis' ? [['dzis', 'Dziś'], ...TABS] : TABS).map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === tab ? 'on' : ''}">${l}${k === 'opcje' && s.groups ? `<small>${s.groups}</small>` : ''}${k === 'koszty' && s.tb ? `<small title="do zarezerwowania">🎫${s.tb}</small>` : ''}${k === 'zadania' && (t.todos || []).some(x => !x.done) ? `<small>${t.todos.filter(x => !x.done).length}</small>` : ''}</a>`).join('')}</nav>
-  <div class="tab-body">${body(t, s)}</div>`;
+  <nav class="tabs"><button type="button" class="tab-search" data-act="search" aria-label="Szukaj w wyjeździe" title="Szukaj">🔍</button>${(isOngoing(t) || tab === 'dzis' ? [['dzis', 'Dziś'], ...TABS] : TABS).map(([k, l]) => `<a href="#/t/${t.id}/${k}" class="${k === (TAB_OF[tab] || tab) ? 'on' : ''}">${l}${k === 'koszty' && s.tb ? `<small title="do zarezerwowania">🎫${s.tb}</small>` : ''}${k === 'zadania' && (t.todos || []).some(x => !x.done) ? `<small>${t.todos.filter(x => !x.done).length}</small>` : ''}</a>`).join('')}</nav>
+  ${tab !== 'dzis' ? attention(t, s) : ''}
+  ${TAB_OF[tab] || tab === 'koszty' || tab === 'zadania' ? subNav(t, s, tab) : ''}
+  <div class="tab-body">${body(t, s)}</div>
+  ${bottomNav(t, tab)}`;
 }
 
 function tabCosts(t, s) {
@@ -1502,6 +1853,20 @@ function tabOptions(t, s) {
   }).join('');
 }
 
+function planVsActual(t, s) {
+  const started = t.start && t.start <= localDate(), ended = t.end && t.end < localDate();
+  if (!t.plan0) return `<section class="card wide"><h3>Plan a rzeczywistość</h3><p class="muted" style="margin:0 0 10px">${started ? 'Nie zapisano planu przed wyjazdem.' : 'W dniu wyjazdu zapiszę obecny szacunek jako plan, a potem pokażę, ile wydaliście w porównaniu z nim.'} Możesz też zapisać go teraz.</p><button class="btn small" data-act="plan-snap">📌 Zapisz obecny szacunek jako plan</button></section>`;
+  const paid = s.paidByCat || {}, plan = t.plan0.byCat || {};
+  const cats = CATS.filter(c => plan[c.id] || paid[c.id]);
+  const totPaid = Object.values(paid).reduce((a, b) => a + b, 0);
+  const diff = (p, a) => { const d = a - p; return `<span style="color:${d > 0.5 ? 'var(--coral)' : 'var(--ok)'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${fmt0(Math.abs(d))}</span>`; };
+  return `<section class="card wide"><h3>Plan a rzeczywistość</h3>
+    <div class="tbl-wrap" style="border:0"><table class="tbl"><thead><tr><th>Kategoria</th><th>Plan</th><th>${ended ? 'Wydane' : 'Wydane do tej pory'}</th><th>Różnica</th></tr></thead>
+    <tbody>${cats.map(c => `<tr><td>${c.ico} ${c.name}</td><td>${fmt0(plan[c.id] || 0)}</td><td>${fmt0(paid[c.id] || 0)}</td><td>${diff(plan[c.id] || 0, paid[c.id] || 0)}</td></tr>`).join('')}
+    <tr class="grp"><td><b>Razem</b></td><td><b>${fmt0(t.plan0.total || 0)}</b></td><td><b>${fmt0(totPaid)}</b></td><td><b>${diff(t.plan0.total || 0, totPaid)}</b></td></tr></tbody></table></div>
+    <p class="small-note" style="margin-top:8px">Plan zapisany ${esc(fmtDate(t.plan0.at, {day:'numeric', month:'long', year:'numeric'}))}. „Wydane” to opłacone pozycje kosztów.${!ended ? ' <button class="copy" data-act="plan-snap">Zaktualizuj plan</button>' : ''}</p>
+  </section>`;
+}
 function tabSummary(t, s) {
   const cats = CATS.map(c => ({c, v:s.byCatEst[c.id] || 0})).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   const max = cats[0]?.v || 1;
@@ -1543,6 +1908,7 @@ function tabSummary(t, s) {
       <h3>Według kategorii</h3>
       ${cats.length ? `<ul class="cats">${cats.map(x => `<li><span>${x.c.ico} ${x.c.name}</span><b>${fmt0(x.v)} <small class="muted">${s.est ? Math.round(x.v / s.est * 100) : 0}%</small></b><div class="bar"><i style="width:${x.v / max * 100}%"></i></div></li>`).join('')}</ul>${s.opt ? '<p class="small-note" style="margin-top:10px">Z uwzględnieniem wybranych opcji.</p>' : ''}` : '<p class="muted">Brak kosztów.</p>'}
     </section>
+    ${planVsActual(t, s)}
     <section class="card">
       <h3>Kursy walut</h3>
       ${curs.length ? `<ul class="list">${curs.map(c => { const r = RATES[c]; return `<li><span>1 ${c}</span><span class="amt">${r ? r.mid.toFixed(4) + ' zł' : 'brak'}<br><small class="muted">${r ? `${r.src}, ${fmtDate(r.date, {day:'numeric', month:'short', year:'numeric'})}` : ''}</small></span></li>`; }).join('')}</ul>
@@ -1559,34 +1925,136 @@ function datesOf(t) {
   for (let i = 0; d <= e && i < 120; i++) { out.push(localDate(d)); d.setDate(d.getDate() + 1); }
   return out;
 }
+/* ---------- sunset (computed on the device, works offline) and weather (Open-Meteo) ---------- */
+function dayPoint(t, day) {
+  const pts = mapPoints(day).length ? mapPoints(day) : (t.days || []).flatMap(mapPoints);
+  if (!pts.length) return null;
+  return {lat:pts.reduce((a, p) => a + p.lat, 0) / pts.length, lon:pts.reduce((a, p) => a + p.lon, 0) / pts.length};
+}
+function sunTimes(date, lat, lon) {
+  // sunrise equation (Wikipedia, east longitude positive); returns UTC Date objects
+  const rad = Math.PI / 180, d = parseD(date);
+  const Jd = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12) / 864e5 + 2440587.5;
+  const n = Math.ceil(Jd - 2451545.0 + 0.0008), Js = n - lon / 360;
+  const M = ((357.5291 + 0.98560028 * Js) % 360 + 360) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jt = 2451545.0 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad));
+  const cosW = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+  if (cosW < -1 || cosW > 1) return null;
+  const w = Math.acos(cosW) / rad, toDate = j => new Date((j - 2440587.5) * 864e5);
+  return {rise:toDate(Jt - w / 360), set:toDate(Jt + w / 360)};
+}
+const timeIn = (d, tz) => { try { return d.toLocaleTimeString('pl-PL', {hour:'2-digit', minute:'2-digit', ...(tz ? {timeZone:tz} : {})}); } catch { return d.toLocaleTimeString('pl-PL', {hour:'2-digit', minute:'2-digit'}); } };
+function sunsetOf(t, day, date) { const p = dayPoint(t, day); if (!p) return ''; const s = sunTimes(date, p.lat, p.lon); return s ? timeIn(s.set, t.tz) : ''; }
+const WX = [[[0], '☀️', 'bezchmurnie'], [[1, 2], '🌤️', 'małe zachmurzenie'], [[3], '☁️', 'pochmurno'], [[45, 48], '🌫️', 'mgła'], [[51, 53, 55, 56, 57], '🌦️', 'mżawka'], [[61, 63, 65, 66, 67, 80, 81, 82], '🌧️', 'deszcz'], [[71, 73, 75, 77, 85, 86], '🌨️', 'śnieg'], [[95, 96, 99], '⛈️', 'burza']];
+const wxOf = c => WX.find(w => w[0].includes(c)) || ['', '🌡️', ''];
+const WEATHER = readJSON('wk.weather', {});
+const WX_BUSY = new Set();
+const wxKey = p => `${p.lat.toFixed(1)},${p.lon.toFixed(1)}`;
+function weatherOf(t, day, date) {
+  const p = dayPoint(t, day); if (!p) return null;
+  const w = WEATHER[wxKey(p)], i = w?.daily?.time?.indexOf(date);
+  if (!w || i == null || i < 0) return null;
+  const c = w.daily.weather_code[i], [, ico, txt] = wxOf(c);
+  return {ico, txt, max:Math.round(w.daily.temperature_2m_max[i]), min:Math.round(w.daily.temperature_2m_min[i]), pp:w.daily.precipitation_probability_max?.[i]};
+}
+async function ensureWeather(t) {
+  if (!navigator.onLine || !t.start || !t.end) return;
+  const today = localDate();
+  if (t.end < today || t.start > addDays(today, 15)) return;
+  const keys = {};
+  datesOf(t).forEach(d => { const p = dayPoint(t, (t.days || []).find(x => x.date === d)); if (p) keys[wxKey(p)] = p; });
+  let changed = false;
+  for (const [k, p] of Object.entries(keys)) {
+    const old = WEATHER[k]; if ((old && now() - old.at < 3 * 3600e3) || WX_BUSY.has(k)) continue;
+    WX_BUSY.add(k);
+    try {
+      const r = await fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`);
+      WEATHER[k] = {at:now(), daily:r.daily}; changed = true;
+      if (r.timezone && t.tz !== r.timezone) { t.tz = r.timezone; touch(t); }
+    } catch {} finally { WX_BUSY.delete(k); }
+  }
+  if (changed) { LS.set('wk.weather', JSON.stringify(WEATHER)); if (!dlg.open) render(); }
+}
+const wxText = w => w ? `${w.ico} ${w.max}°/${w.min}°${w.pp >= 30 ? `, opady ${w.pp}%` : ''}` : '';
+function dayStats(t, day, date) {
+  const es = day?.entries || [];
+  return {
+    places:es.filter(e => e.role !== 'move' && !/^hotel-/.test(e.role || '')).length,
+    warn:es.filter(e => e.role !== 'move' && hoursInfo(e, date)?.warn).length,
+    tobook:es.filter(e => entryBook(t, day, e) === 'tobook').length
+  };
+}
+function dayOpen(t, date) {
+  if (UI.dayOpen && date in UI.dayOpen) return UI.dayOpen[date];
+  return isOngoing(t) ? date === localDate() : false;
+}
 function dayCard(t, date, idx) {
   const day = (t.days || []).find(d => d.date === date);
   const items = (t.items || []).filter(i => isCost(i) && (i.date === date || i.endDate === date));
-  const entries = orderEntries(day?.entries), nums = entryNums(t, day);
-  return `<article class="day">
-    <div class="day-no">${idx != null ? idx + 1 : '·'}<small>${idx != null ? 'dzień' : ''}</small></div>
-    <h3>${esc(fmtDate(date, {weekday:'long', day:'numeric', month:'long'}))}</h3>
+  const entries = orderEntries(day?.entries), nums = entryNums(t, day), open = dayOpen(t, date), st = dayStats(t, day, date);
+  const past = date < localDate();
+  const head = `<button type="button" class="day-head" data-act="day-toggle" data-date="${date}" aria-expanded="${open}">
+      <span class="day-no">${idx != null ? idx + 1 : '·'}</span>
+      <span class="day-h"><b>${esc(fmtDate(date, {weekday:'long', day:'numeric', month:'long'}))}</b>${day?.title ? `<span>${esc(day.title)}</span>` : ''}</span>
+      <span class="day-sum">${(w => w ? `<span title="${esc(w.txt)}">${w.ico} ${w.max}°</span>` : '')(weatherOf(t, day, date))}${st.places ? `<span>${st.places} ${plural(st.places, 'miejsce', 'miejsca', 'miejsc')}</span>` : ''}${st.warn ? `<span class="sig-warn">⚠️ ${st.warn}</span>` : ''}${st.tobook ? `<span title="do rezerwacji">🎫 ${st.tobook}</span>` : ''}</span>
+      <span class="chev" aria-hidden="true">${open ? '▴' : '▾'}</span>
+    </button>`;
+  if (!open) return `<article class="day collapsed${past ? ' past' : ''}" id="day-${date}">${head}</article>`;
+  return `<article class="day open" id="day-${date}">${head}
+    <div class="day-body">
+    ${(() => { const w = weatherOf(t, day, date), ss = sunsetOf(t, day, date); return w || ss ? `<p class="day-wx">${w ? `<span>${wxText(w)} <small class="muted">${esc(w.txt)}</small></span>` : ''}${ss ? `<span>🌇 zachód słońca ${ss}</span>` : ''}</p>` : ''; })()}
     <input class="day-title" data-change="day-title" data-date="${date}" value="${esc(day?.title || '')}" placeholder="Tytuł dnia, np. przejazd do Andory" aria-label="Tytuł dnia">
-    ${(t.items || []).filter(i => isTB(i) && i.date === date && !(day?.entries || []).some(e => linkedItem(t, day, e) === i)).map(i => `<p class="note warn" style="margin:6px 0 0;padding:6px 10px">🎫 Jeszcze niezarezerwowane: <b>${esc(i.title)}</b> <button type="button" class="btn small ghost" data-act="edit-item" data-id="${i.id}">Szczegóły</button></p>`).join('')}
     ${items.length ? `<div class="day-chips">${items.map(it => { const c = catOf(it.category); const isEnd = it.endDate === date && it.date !== date; return `<button class="chip" data-act="edit-item" data-id="${it.id}">${c.ico} ${esc(isEnd ? c.to + ': ' : (it.endDate && it.endDate !== it.date ? c.from + ': ' : ''))}${esc(it.title)}${!isEnd && it.time ? ' ' + esc(it.time) : ''}${isEnd && it.endTime ? ' ' + esc(it.endTime) : ''}</button>`; }).join('')}</div>` : ''}
-    <div>
-      ${entries.length ? `<ul class="entries">${entries.map(e => `<li><span class="time">${esc(e.time || '')}</span>${entryHtml(e, t, date, nums)}${bookSel(t, day, e)}<button class="icon-btn" data-act="del-entry" data-date="${date}" data-id="${e.id}" aria-label="Usuń punkt">✕</button></li>`).join('')}</ul>` : ''}
-      ${entries.some(e => e.lat != null) ? `<p style="margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap"><button type="button" class="btn small" data-act="map-open" data-date="${date}">🗺️ Mapa dnia</button>${dayRouteUrl(entries) ? `<a class="maplink" style="align-self:center" href="${dayRouteUrl(entries)}" target="_blank" rel="noopener">trasa w Google Maps (do 10 punktów)</a>` : ''}</p>` : ''}
-      <form class="add-line" data-form="add-entry" data-date="${date}">
-        <input type="time" name="time" aria-label="Godzina">
-        <input name="text" placeholder="Dodaj punkt planu" aria-label="Punkt planu" required>
-        <button class="btn small">Dodaj</button>
-      </form>
+    ${entries.length ? `<ul class="entries rows">${entries.map(e => entryRow(t, day, e, date, nums)).join('')}</ul>` : ''}
+    <p class="day-actions">${entries.some(e => e.lat != null) ? `<button type="button" class="btn small" data-act="map-open" data-date="${date}">🗺️ Mapa dnia</button>` : ''}${entries.length ? `<button type="button" class="btn small" data-act="day-copy" data-date="${date}">📋 Kopiuj listę</button>` : ''}${menu([
+      entries.some(e => e.lat != null && e.place && !e.role) ? `<button type="button" data-act="hours-day" data-date="${date}">🕒 Sprawdź godziny otwarcia</button>` : '',
+      dayRouteUrl(entries) ? `<a href="${dayRouteUrl(entries)}" target="_blank" rel="noopener">Trasa w Google Maps (do 10 punktów)</a>` : ''
+    ])}</p>
+    <form class="add-line" data-form="add-entry" data-date="${date}">
+      <input type="time" name="time" aria-label="Godzina">
+      <input name="text" placeholder="Dodaj punkt planu" aria-label="Punkt planu" required>
+      <button class="btn small">Dodaj</button>
+    </form>
     </div>
   </article>`;
+}
+function printPlan(t) {
+  const dates = datesOf(t), items = (t.items || []).filter(i => isCost(i) && (i.bookingRef || i.address || i.provider || i.date)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+  const box = $('#print');
+  box.innerHTML = `<h1>${esc(t.emoji || '')} ${esc(t.name)}</h1><p>${esc([t.destination, dateRange(t)].filter(Boolean).join(' · '))}</p>
+    ${items.length ? `<h2>Rezerwacje</h2><table><tbody>${items.map(i => `<tr><td>${esc(i.date ? fmtDate(i.date, {day:'numeric', month:'short'}) : '')}${i.endDate && i.endDate !== i.date ? ' – ' + esc(fmtDate(i.endDate, {day:'numeric', month:'short'})) : ''}</td><td><b>${esc(i.title)}</b>${i.provider && i.provider !== i.title ? `<br>${esc(i.provider)}` : ''}${i.address ? `<br>${esc(i.address)}` : ''}</td><td>${i.bookingRef ? 'nr ' + esc(i.bookingRef) : ''}${i.time ? `<br>${esc(i.time)}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${dates.map((d, n) => { const day = (t.days || []).find(x => x.date === d), es = orderEntries(day?.entries), w = weatherOf(t, day, d), ss = sunsetOf(t, day, d), nums = entryNums(t, day);
+      return `<section class="p-day"><h2>Dzień ${n + 1} – ${esc(fmtDate(d, {weekday:'long', day:'numeric', month:'long'}))}${day?.title ? ': ' + esc(day.title) : ''}</h2>
+        ${w || ss ? `<p class="p-meta">${[w ? wxText(w) : '', ss ? 'zachód słońca ' + ss : ''].filter(Boolean).join(' · ')}</p>` : ''}
+        ${es.length ? `<table><tbody>${es.map(e => { const hi = hoursInfo(e, d), num = nums.map.get(e.id); return e.role === 'move' ? `<tr class="p-move"><td></td><td colspan="2">${esc(e.text)}</td></tr>` : `<tr><td>${esc(e.time || '')}</td><td>${num ? `<span class="p-num">${num}</span> ` : ''}<b>${esc(e.text)}</b>${[e.dur, e.visit ? VISITS[e.visit] : ''].filter(Boolean).length ? ` <small>(${esc([e.dur, e.visit ? VISITS[e.visit] : ''].filter(Boolean).join(', '))})</small>` : ''}${hi ? `<br><small>otwarte: ${esc(hi.txt)}${hi.warn ? ' – ' + esc(hi.warn) : ''}</small>` : ''}</td><td>${(s => s !== 'none' ? esc(BOOK_OPTS.find(o => o[0] === s)[1]) : '')(entryBook(t, day, e))}</td></tr>`; }).join('')}</tbody></table>` : '<p>Brak punktów.</p>'}
+      </section>`; }).join('')}
+    <p class="p-foot">Wydrukowano ${esc(new Date().toLocaleString('pl-PL'))} z aplikacji ${APP.name} · © ${APP.year} ${APP.author}</p>`;
+  setTimeout(() => window.print(), 50);
+}
+// small "⋯" menu for rarely used actions
+function menu(items, label = '⋯') {
+  const list = items.filter(Boolean); if (!list.length) return '';
+  return `<details class="menu"><summary class="btn small" aria-label="Więcej opcji">${label}</summary><div class="menu-body">${list.join('')}</div></details>`;
 }
 function tabPlan(t) {
   const dates = datesOf(t);
   if (!dates.length) return `<section class="empty"><h2>Ustaw daty wyjazdu</h2><p>Gdy wyjazd ma daty, rozpiszesz plan dzień po dniu. Rezerwacje z datą, np. lot albo zameldowanie, pojawią się przy właściwym dniu.</p><div class="actions"><button class="btn primary" data-act="edit-trip">Ustaw daty</button></div></section>`;
   const extra = (t.days || []).filter(d => !dates.includes(d.date) && (d.entries?.length || d.title)).map(d => d.date).sort();
   const tm = t.tripomatic;
-  const tmNote = tm ? `<p class="note info">🗺️ Plan z Tripomatic${tm.title ? ` „${esc(tm.title)}”` : ''}, zaimportowany ${esc(fmtDate(localDate(new Date(tm.at)), {day:'numeric', month:'long'}))}.${!tm.first && (tm.added || tm.removed || tm.moved) ? ` Przy ostatnim imporcie: ${[tm.added ? `nowe miejsca: ${tm.added}` : '', tm.removed ? `usunięte: ${tm.removed}` : '', tm.moved ? `przeniesione na inny dzień: ${tm.moved}` : ''].filter(Boolean).join(', ')}.` : ''} Zmieniasz plan? Zrób to w Tripomatic, wyeksportuj PDF i zaimportuj go tutaj ponownie${/android/i.test(navigator.userAgent) ? ' albo udostępnij plik prosto do aplikacji Wycieczki' : ''}.</p>` : '';
-  return `${tmNote}<div class="toolbar"><span>${safeUrl(t.planLink) ? `<a class="btn small primary" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a>` : ''}</span><div class="actions">${(t.days || []).some(d => (d.entries || []).some(e => e.lat != null)) ? '<button class="btn small primary" data-act="map-open">🗺️ Mapa wyjazdu</button>' : ''}${(n => n ? `<button class="btn small" data-act="geo-find">📍 Znajdź brakujące na mapie (${n})</button>` : '')((t.days || []).reduce((a, d) => a + (d.entries || []).filter(needsGeo).length, 0))}<button class="btn small" data-act="pick-places">Importuj z Tripomatic (PDF, KML, GPX)</button><button class="btn small" data-act="export-ics">Eksportuj do kalendarza (.ics)</button></div></div>
+  const tmNote = tm ? `<p class="small-note tm-note">🗺️ Z Tripomatic, import ${esc(fmtDate(localDate(new Date(tm.at)), {day:'numeric', month:'long'}))}${!tm.first && (tm.added || tm.removed || tm.moved) ? ` · zmiany: ${[tm.added ? `+${tm.added}` : '', tm.removed ? `−${tm.removed}` : '', tm.moved ? `przeniesione ${tm.moved}` : ''].filter(Boolean).join(', ')}` : ''}. Plan zmieniaj w Tripomatic i importuj PDF ponownie.</p>` : '';
+  const missing = (t.days || []).reduce((a, d) => a + (d.entries || []).filter(needsGeo).length, 0);
+  const allOpen = dates.every(d => dayOpen(t, d));
+  return `${tmNote}<div class="toolbar"><span>${safeUrl(t.planLink) ? `<a class="btn small" href="${esc(t.planLink)}" target="_blank" rel="noopener">${/tripomatic/i.test(t.planLink) ? 'Otwórz w Tripomatic' : 'Otwórz plan zwiedzania'}</a>` : ''}</span><div class="actions">${(t.days || []).some(d => (d.entries || []).some(e => e.lat != null)) ? '<button class="btn small primary" data-act="map-open">🗺️ Mapa wyjazdu</button>' : ''}${menu([
+      '<button type="button" data-act="pick-places">📥 Importuj z Tripomatic (PDF, KML, GPX)</button>',
+      (t.days || []).some(d => (d.entries || []).some(e => e.lat != null && e.place && !e.role)) ? '<button type="button" data-act="hours-trip">🕒 Sprawdź godziny otwarcia</button>' : '',
+      missing ? `<button type="button" data-act="geo-find">📍 Znajdź brakujące na mapie (${missing})</button>` : '',
+      '<button type="button" data-act="print-plan">🖨️ Drukuj plan / zapisz jako PDF</button>',
+      '<button type="button" data-act="export-ics">📅 Eksportuj do kalendarza (.ics)</button>'
+    ], '⋯ Więcej')}</div></div>
+    <div class="day-bar" role="navigation" aria-label="Dni wyjazdu">${dates.map((d, i) => { const st = dayStats(t, (t.days || []).find(x => x.date === d), d); return `<button type="button" class="day-pill${dayOpen(t, d) ? ' on' : ''}${d === localDate() ? ' today' : ''}${d < localDate() ? ' past' : ''}" data-act="day-jump" data-date="${d}"><b>${parseD(d).getDate()}</b><small>${esc(fmtDate(d, {weekday:'short'}).replace('.', ''))}</small>${st.warn ? '<i class="dot"></i>' : ''}</button>`; }).join('')}<button type="button" class="day-pill all" data-act="days-all" data-open="${allOpen ? 0 : 1}">${allOpen ? 'Zwiń<br>wszystkie' : 'Rozwiń<br>wszystkie'}</button></div>
     <div class="days">${dates.map((d, i) => dayCard(t, d, i)).join('')}</div>
     ${extra.length ? `<h2 class="sub">Poza datami wyjazdu</h2><div class="days">${extra.map(d => dayCard(t, d, null)).join('')}</div>` : ''}`;
 }
@@ -1614,7 +2082,7 @@ function tabInfo(t) {
       <div class="actions" style="margin-top:12px">${link ? `<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Otwórz rezerwację</a>` : ''}<button class="btn small ghost" data-act="edit-item" data-id="${it.id}">Edytuj</button></div>
     </article>`;
   }).join('');
-  return `<div class="toolbar"><p class="small-note" style="max-width:60ch">Wszystkie rezerwacje w jednym miejscu, ułożone po kolei. Strona działa też bez internetu, jeśli aplikacja jest zainstalowana na telefonie.</p><div class="actions"><button class="btn small" data-act="export-ics">Do kalendarza (.ics)</button></div></div>
+  return `<div class="toolbar"><p class="small-note" style="max-width:60ch">Wszystkie rezerwacje w jednym miejscu, ułożone po kolei. Strona działa też bez internetu, jeśli aplikacja jest zainstalowana na telefonie.</p><div class="actions"><button class="btn small primary" data-act="offline-prep">📴 Przygotuj na offline</button><button class="btn small" data-act="export-ics">Do kalendarza (.ics)</button></div></div>
     ${t.notes ? `<section class="card" style="margin-bottom:14px"><h3>Notatki do wyjazdu</h3><p style="margin:0;white-space:pre-wrap">${esc(t.notes)}</p></section>` : ''}
     <section class="card" style="margin-bottom:14px"><h3>Dokumenty wyjazdu</h3><p class="small-note" style="margin-bottom:10px">${docsNote('Np. skan dowodu, polisa, bilety na wydarzenia.')} Dokumenty do konkretnej rezerwacji dodasz w jej edycji.</p>${docsBlock(t.id, '')}</section>
     ${cards ? `<div class="info-grid">${cards}</div>` : `<section class="empty"><h2>Brak szczegółów rezerwacji</h2><p>Uzupełnij w kosztach numer rezerwacji, adres albo godziny, a pojawią się tutaj w kolejności wyjazdu.</p></section>`}
@@ -1719,6 +2187,14 @@ function tabCheck(t) {
     ${list.length ? `<div class="check-groups">${cards}</div>` : `<p class="muted">${all.length ? 'Ta osoba nie ma jeszcze nic na liście.' : `Lista jest pusta. Dodaj rzeczy ręcznie albo zacznij od listy podstawowej${ppl.length ? '. Ubrania i kosmetyki dostanie każda osoba osobno' : ''}.`}</p>`}`;
 }
 
+function splitText(t) {
+  const {B, tr} = splitData(t);
+  const lines = [`Rozliczenie: ${t.name}`, ''];
+  (t.people || []).forEach(p => { const b = B[p.id]; lines.push(`${p.name}: zapłacił(a) ${fmt(b.paid)}, udział ${fmt(b.share)}`); });
+  lines.push('', tr.length ? 'Do oddania:' : 'Wszyscy są rozliczeni.');
+  tr.forEach(x => lines.push(`- ${personName(t, x.from)} → ${personName(t, x.to)}: ${fmt(x.amount)}`));
+  return lines.join('\n');
+}
 function tabSplit(t) {
   const ppl = t.people || [];
   if (ppl.length < 2) return `<section class="empty"><h2>Dodaj osoby</h2><p>Rozliczenie działa, gdy wyjazd ma co najmniej dwie osoby z imienia. Przy każdym koszcie zaznaczysz, kto zapłacił i na kogo się dzieli.</p><div class="actions"><button class="btn primary" data-act="edit-trip">Dodaj osoby</button></div></section>`;
@@ -1733,7 +2209,7 @@ function tabSplit(t) {
     </div>`; }).join('')}</div>
     <div class="sum-grid">
       <section class="card">
-        <h3>Kto komu oddaje</h3>
+        <h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Kto komu oddaje <button class="btn small" data-act="split-share">📤 Udostępnij</button></h3>
         ${tr.length ? `<ul class="list">${tr.map(x => `<li><span class="transfer"><span class="who">${esc(personName(t, x.from))}</span> płaci <span class="who">${esc(personName(t, x.to))}</span></span><span class="actions"><b class="amt">${fmt(x.amount)}</b><button class="btn small" data-act="settle" data-from="${x.from}" data-to="${x.to}" data-amount="${x.amount}">Oznacz jako oddane</button></span></li>`).join('')}</ul>`
         : '<p class="muted">Wszyscy są rozliczeni.</p>'}
       </section>
@@ -1870,6 +2346,11 @@ function shareDlg(t) {
 }
 
 /* ========== views: settings ========== */
+function tokenRow(key, label) {
+  const w = tokenWarnings().find(x => x.date === CFG[key] && CFG[key]);
+  return `<div class="token-row"><label>${label}<input type="date" data-change="token-exp" data-key="${key}" value="${esc(CFG[key] || '')}"></label>
+    <span class="small-note">${CFG[key] ? (w ? `<b style="color:var(--coral)">${w.days < 0 ? 'Token wygasł.' : `Zostało ${w.days} dni.`}</b> Wygeneruj nowy token na GitHubie i wklej go tutaj.` : 'Przypomnę 2 tygodnie przed wygaśnięciem.') : 'Jeśli GitHub nie poda daty sam, wpisz ją z ustawień tokenu.'}</span></div>`;
+}
 function viewSettings() {
   const on = CFG.token && CFG.gistId;
   const encErr = /zaszyfrowane|hasło/i.test(CFG.lastError || '');
@@ -1879,6 +2360,7 @@ function viewSettings() {
       <h3>Synchronizacja przez GitHub Gist</h3>
       ${on ? `<p>Połączono${CFG.login ? ` jako <b>${esc(CFG.login)}</b>` : ''}. Gist: <a href="https://gist.github.com/${esc(CFG.gistId)}" target="_blank" rel="noopener"><code>${esc(CFG.gistId)}</code></a></p>
         <p class="muted">${CFG.lastSync ? 'Ostatnia synchronizacja: ' + new Date(CFG.lastSync).toLocaleString('pl-PL') : 'Jeszcze nie synchronizowano.'}${CFG.lastError ? `<br><span style="color:var(--coral)">Ostatni błąd: ${esc(CFG.lastError)}</span>` : ''}</p>
+        ${tokenRow('tokenExp', 'Token do synchronizacji ważny do')}
         <div class="actions"><button class="btn primary" data-act="sync-now">Synchronizuj teraz</button><button class="btn" data-act="show-code">Kod dla rodziny</button><button class="btn danger ghost" data-act="disconnect">Odłącz to urządzenie</button></div>`
       : `<ol class="steps">
           <li>Utwórz token na GitHubie: <a href="https://github.com/settings/tokens/new?scopes=gist&description=Organizer%20wycieczek" target="_blank" rel="noopener">Personal access token (classic)</a> z zaznaczonym tylko uprawnieniem <code>gist</code>. Ustaw ważność, np. 1 rok.</li>
@@ -1912,22 +2394,28 @@ function viewSettings() {
       <h3>Dokumenty w chmurze</h3>
       ${docsCloud() ? `<p>Połączono z prywatnym repozytorium <a href="https://github.com/${esc(CFG.docsRepo)}" target="_blank" rel="noopener"><code>${esc(CFG.docsRepo)}</code></a>. Zdjęcia i PDF-y dodane do rezerwacji wysyłają się tam zaszyfrowane, a na drugim urządzeniu pobierają się same.</p>
         ${storageBlock()}
+        ${tokenRow('docsTokenExp', 'Token do dokumentów ważny do')}
         <div class="actions"><button class="btn" data-act="docs-push">Wyślij dokumenty z tego telefonu</button><button class="btn" data-act="docs-pull">Pobierz wszystkie na ten telefon</button><button class="btn danger ghost" data-act="docs-off">Odłącz</button></div>`
       : `<p class="muted">Zdjęcia biletów i potwierdzeń są teraz tylko na tym telefonie. Połącz prywatne repozytorium na GitHubie, a będą się synchronizować z rodziną – zaszyfrowane, z kopią offline na każdym urządzeniu.</p>
         <ol class="steps">
-          <li>Utwórz <a href="https://github.com/new?name=wycieczki-dokumenty&visibility=private" target="_blank" rel="noopener">nowe prywatne repozytorium</a>, np. <code>wycieczki-dokumenty</code>. Zaznacz <b>Private</b>.</li>
+          <li>Utwórz <a href="https://github.com/new?name=zwiedzajka-dokumenty&visibility=private" target="_blank" rel="noopener">nowe prywatne repozytorium</a>, np. <code>zwiedzajka-dokumenty</code>. Zaznacz <b>Private</b>.</li>
           <li>Utwórz <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">token fine-grained</a>: w „Repository access” wybierz <b>Only select repositories</b> i to jedno repozytorium, w „Permissions” ustaw <b>Contents: Read and write</b>.</li>
           <li>Wklej token i nazwę repozytorium poniżej.</li>
         </ol>
         <form class="form" data-form="docs-connect" style="padding:0">
           <label>Token do dokumentów<input name="token" type="password" autocomplete="off" placeholder="github_pat_…" required></label>
-          <label>Repozytorium<input name="repo" autocomplete="off" value="${esc(CFG.login ? CFG.login + '/wycieczki-dokumenty' : '')}" placeholder="login/wycieczki-dokumenty" required></label>
+          <label>Repozytorium<input name="repo" autocomplete="off" value="${esc(CFG.login ? CFG.login + '/zwiedzajka-dokumenty' : '')}" placeholder="login/zwiedzajka-dokumenty" required></label>
           <div class="actions"><button class="btn primary">Połącz dokumenty</button></div>
         </form>`}
       <p class="note ${CFG.pass ? 'info' : 'warn'}" style="margin:12px 0 0">${CFG.pass
         ? (docsCloud() ? '🔒 Dostęp do dokumentów przechodzi automatycznie na Twoje pozostałe urządzenia przez zaszyfrowany gist. Nie musisz nic wpisywać na drugim telefonie.' : '🔒 Gist jest zaszyfrowany: gdy połączysz dokumenty na jednym urządzeniu, pozostałe dostaną dostęp same przy najbliższej synchronizacji.')
         : 'Włącz szyfrowanie gista hasłem, a dostęp do dokumentów przejdzie na pozostałe urządzenia sam. Bez szyfrowania token nie trafia do gista, więc wpisz go ręcznie na każdym urządzeniu albo użyj kodu dla rodziny.'}</p>
       <p class="small-note" style="margin-top:10px">Każdy plik jest szyfrowany na telefonie własnym kluczem, zanim trafi na GitHuba. Klucze są w danych wyjazdu, więc przy włączonym szyfrowaniu gista nikt bez hasła ich nie odczyta. Token działa tylko w tym jednym repozytorium i jest w „kodzie dla rodziny”.</p>
+    </section>` : ''}
+    ${on ? `<section class="card">
+      <h3>Historia zmian</h3>
+      <p class="muted">GitHub pamięta każdy zapis danych. Możesz podejrzeć wcześniejszą wersję i przywrócić cały wyjazd albo wszystkie dane, np. po przypadkowym usunięciu.</p>
+      <div class="actions"><button class="btn" data-act="versions">Pokaż wcześniejsze wersje</button></div>
     </section>` : ''}
     <section class="card">
       <h3>Szablony kosztów</h3>
@@ -1941,6 +2429,7 @@ function viewSettings() {
       <div class="actions"><button class="btn" data-act="export-json">Pobierz kopię .json</button><button class="btn" data-act="pick-json">Wczytaj kopię .json</button><button class="btn" data-act="pick-xlsx">Importuj arkusz .xlsx</button></div>
       <div class="actions" style="margin-top:12px"><button class="btn danger ghost" data-act="wipe">Wyczyść dane na tym urządzeniu</button></div>
     </section>
+    <p class="app-foot">${APP.name} · wersja ${APP.version}<br>© ${APP.year} ${APP.author}. Wszelkie prawa zastrzeżone.<br><small>Mapy i miejsca © współtwórcy OpenStreetMap · pogoda: Open-Meteo · kursy walut: NBP</small></p>
   </div>`;
 }
 
@@ -2554,10 +3043,13 @@ function pdfLines(items, xmin = -1, xmax = 1e9) {
     return {y:L.y, x:L.items[0].x, s:Math.max(...L.items.map(i => i.s)), items:L.items, text:text.replace(/\s+/g, ' ').trim()};
   });
 }
+const COUNTRY_CUR = {hiszpania:'EUR', spain:'EUR', andora:'EUR', andorra:'EUR', francja:'EUR', france:'EUR', niemcy:'EUR', germany:'EUR', 'włochy':'EUR', italy:'EUR', portugalia:'EUR', portugal:'EUR', grecja:'EUR', greece:'EUR', chorwacja:'EUR', croatia:'EUR', austria:'EUR', holandia:'EUR', niderlandy:'EUR', netherlands:'EUR', belgia:'EUR', belgium:'EUR', irlandia:'EUR', ireland:'EUR', finlandia:'EUR', finland:'EUR', 'słowacja':'EUR', slovakia:'EUR', 'słowenia':'EUR', slovenia:'EUR', estonia:'EUR', 'łotwa':'EUR', latvia:'EUR', litwa:'EUR', lithuania:'EUR', malta:'EUR', cypr:'EUR', cyprus:'EUR', luksemburg:'EUR', luxembourg:'EUR', monako:'EUR', monaco:'EUR', 'czarnogóra':'EUR', montenegro:'EUR', 'bułgaria':'EUR', bulgaria:'EUR', czechy:'CZK', czechia:'CZK', 'czech republic':'CZK', 'węgry':'HUF', hungary:'HUF', 'wielka brytania':'GBP', 'united kingdom':'GBP', anglia:'GBP', england:'GBP', szkocja:'GBP', scotland:'GBP', szwajcaria:'CHF', switzerland:'CHF', norwegia:'NOK', norway:'NOK', szwecja:'SEK', sweden:'SEK', dania:'DKK', denmark:'DKK', islandia:'ISK', iceland:'ISK', rumunia:'RON', romania:'RON', turcja:'TRY', turkey:'TRY', 'türkiye':'TRY', 'stany zjednoczone':'USD', usa:'USD', 'united states':'USD', kanada:'CAD', canada:'CAD', australia:'AUD', japonia:'JPY', japan:'JPY', tajlandia:'THB', thailand:'THB', polska:'PLN', poland:'PLN'};
+const COUNTRY_TZ = {hiszpania:'Europe/Madrid', spain:'Europe/Madrid', andora:'Europe/Andorra', andorra:'Europe/Andorra', francja:'Europe/Paris', france:'Europe/Paris', 'włochy':'Europe/Rome', italy:'Europe/Rome', portugalia:'Europe/Lisbon', portugal:'Europe/Lisbon', niemcy:'Europe/Berlin', germany:'Europe/Berlin', austria:'Europe/Vienna', czechy:'Europe/Prague', czechia:'Europe/Prague', 'węgry':'Europe/Budapest', hungary:'Europe/Budapest', chorwacja:'Europe/Zagreb', croatia:'Europe/Zagreb', grecja:'Europe/Athens', greece:'Europe/Athens', 'wielka brytania':'Europe/London', 'united kingdom':'Europe/London', anglia:'Europe/London', szkocja:'Europe/London', irlandia:'Europe/Dublin', holandia:'Europe/Amsterdam', niderlandy:'Europe/Amsterdam', belgia:'Europe/Brussels', szwajcaria:'Europe/Zurich', norwegia:'Europe/Oslo', szwecja:'Europe/Stockholm', dania:'Europe/Copenhagen', islandia:'Atlantic/Reykjavik', turcja:'Europe/Istanbul', polska:'Europe/Warsaw'};
 const PDF_MOVE = /^(Pieszo|Transportem publicznym|Autobusem|Samochodem|Pociągiem|Rowerem|Promem|Samolotem|Taksówką|Walk|Public transport|By car|By bus|By train)\b/i;
 const MOVE_NAME = {'transportem publicznym':['🚇', 'Transport publiczny'], 'autobusem':['🚌', 'Autobus'], 'samochodem':['🚗', 'Samochód'], 'pociągiem':['🚆', 'Pociąg'], 'promem':['⛴️', 'Prom'], 'samolotem':['✈️', 'Lot'], 'taksówką':['🚕', 'Taksówka'], 'rowerem':['🚲', 'Rower'], 'public transport':['🚇', 'Transport publiczny'], 'by car':['🚗', 'Samochód'], 'by bus':['🚌', 'Autobus'], 'by train':['🚆', 'Pociąg']};
 function parseTripomaticPdf(pages, links = []) {
-  const r = {title:'', start:'', end:'', days:[], bookings:[], coords:{}, links:{}, tripUrl:'', expected:{}};
+  const r = {title:'', start:'', end:'', days:[], bookings:[], coords:{}, links:{}, tripUrl:'', expected:{}, countries:{}};
+  let curCountry = '';
   r.tripUrl = (links[0] || []).find(l => /tripomatic\.com\/.*trip\//i.test(l.url))?.url || '';
   const p1 = pdfLines(pages[0] || []);
   r.title = [...p1].sort((a, b) => b.s - a.s)[0]?.text || '';
@@ -2635,18 +3127,28 @@ function parseTripomaticPdf(pages, links = []) {
         if (mode === 'move') { if (mv && !/^(Transport publiczny|Autobus|Pociąg|Prom|Samochód|Taksówka|Public transport|Bus|Train|Car)$/i.test(tx)) mv.sub.push(tx); continue; }
         if (mode !== 'place' || !place) continue;
         if ((m = tx.match(/^(\d{1,2}:\d{2})\s*→\s*([^→]+?)\s*→\s*(\d{1,2}:\d{2})/))) { place.time = m[1].padStart(5, '0'); place.dur = m[2].trim(); place.end = m[3].padStart(5, '0'); if (/zarezerwowane|booked/i.test(tx)) place.reserved = true; continue; }
-        if ((m = tx.match(/^(\d+\s*h(?:\s*\d+\s*min)?|\d+\s*min)(?=\s|$)/i))) { place.dur = m[1]; if (/zarezerwowane|booked/i.test(tx)) place.reserved = true; continue; }
-        if (/^(Otwarte|Open|Dziś zamknięte|Zamknięte|Closed|Nic nie zaplanowano)/i.test(tx)) continue;
+        if ((m = tx.match(/^(\d+\s*h(?:\s*\d+\s*min)?|\d+\s*min)(?=\s|$|Ot|Za|Dzi)/i))) {
+          place.dur = m[1]; if (/zarezerwowane|booked/i.test(tx)) place.reserved = true;
+          const rest = tx.slice(m[0].length).trim(), hm = rest.match(/^(?:Ot)?(?:warte)?:?\s*(\d.+)$/i);
+          if (/^Otwarte|^Ot$/i.test(rest) && hm) place.hours = hm[1].trim(); else if (/zamknięte/i.test(rest)) place.hours = 'zamknięte';
+          continue;
+        }
+        if ((m = tx.match(/^(?:Ot)?warte:\s*(.+)$/i))) { place.hours = m[1].trim(); continue; }
+        if (/^Otwarte całą dobę|^Open 24/i.test(tx)) { place.hours = 'całą dobę'; continue; }
+        if (/^(Dziś zamknięte|Zamknięte|Closed)/i.test(tx)) { place.hours = 'zamknięte'; continue; }
+        if ((m = tx.match(/^(?:początek|start):\s*(\d{1,2}:\d{2})/i))) { place.time = m[1].padStart(5, '0'); continue; }
+        if (/^(Open|Nic nie zaplanowano)/i.test(tx)) continue;
         place.note.push(tx);
       }
     } else if (phase === 'details') {
+      if (h) { const sub = items.find(i => i.y < h.y - 4 && i.y > h.y - 30 && i.x >= h.x - 4 && i.s < 11 && /\p{L}/u.test(i.t)); curCountry = sub ? sub.t.split('·').pop().trim().toLowerCase() : curCountry; }
       for (const [a, b] of [[0, 290], [290, 1e9]]) {
         let cur = null, prevName = false, py = 0;
         const col = [];
         for (const l of pdfLines(items, a, b)) {
           if ((l.y > 740 && l.s >= 13.5) || l.y < 45) continue;
           if (l.s >= 11.5 && l.s < 13.5) {
-            if (cur && prevName && py - l.y < 20) cur.name += ' ' + l.text; else { cur = {name:l.text, y:l.y}; col.push(cur); }
+            if (cur && prevName && py - l.y < 20) cur.name += ' ' + l.text; else { cur = {name:l.text, y:l.y}; col.push(cur); if (curCountry) r.countries[curCountry] = (r.countries[curCountry] || 0) + 1; }
             prevName = true; py = l.y; continue;
           }
           prevName = false;
@@ -2666,7 +3168,7 @@ function parseTripomaticPdf(pages, links = []) {
 }
 async function readTripomaticPdf(file) {
   const lib = await loadPdfJs();
-  const doc = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const doc = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false}).promise;
   const pages = [], links = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
@@ -2681,6 +3183,11 @@ async function importPdf(t, file) {
     toast('Czytam PDF…');
     const r = await readTripomaticPdf(file);
     if (!r.days.length) return toast('Nie rozpoznałem planu dni w tym PDF. Czy to eksport z Tripomatic?');
+    const cnt = {}; r.bookings.filter(b => b.amount && b.cur).forEach(b => cnt[b.cur] = (cnt[b.cur] || 0) + 1);
+    r.srcCur = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    const country = Object.entries(r.countries).sort((a, b) => b[1] - a[1]).find(([c]) => COUNTRY_CUR[c]);
+    r.country = country?.[0] || ''; r.countryCur = country ? COUNTRY_CUR[country[0]] : '';
+    await Promise.all([r.srcCur, r.countryCur, t.currency].filter(Boolean).map(c => ensureRate(c)));
     pdfDlg(t, r);
   } catch (e) { toast(e.message || 'Nie udało się odczytać PDF'); }
 }
@@ -2714,10 +3221,12 @@ function pdfDlg(t, r) {
   openDlg(`<form method="dialog" class="form" id="f-pdf" data-trip="${t.id}">
     <div class="dlg-head"><h2>Import z Tripomatic</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <p class="small-note" style="margin:0">„${esc(r.title)}”${range ? ', ' + esc(range) : ''}: ${r.days.length} dni, ${places.length} ${plural(places.length, 'miejsce', 'miejsca', 'miejsc')} (${withC} ze współrzędnymi do mapy)${r.bookings.length ? `, ${r.bookings.length} ${plural(r.bookings.length, 'pozycja', 'pozycje', 'pozycji')} na liście rezerwacji` : ''}.</p>
+    ${(() => { const target = r.countryCur || t.currency || 'PLN'; if (!r.srcCur || r.srcCur === target) return ''; const choices = [[target, `${target}${r.countryCur ? ' – waluta kraju (' + r.country.replace(/^./, c => c.toUpperCase()) + ')' : ''}`]]; if (t.currency && t.currency !== target) choices.push([t.currency, t.currency + ' – waluta wyjazdu']); if (!choices.some(c => c[0] === 'PLN')) choices.push(['PLN', 'PLN']); choices.push([r.srcCur, r.srcCur + ' – zostaw bez zmian']); return `<fieldset><legend>Waluta szacunków</legend><p class="small-note" style="margin:0">Tripomatic podaje ceny w ${r.srcCur}. Przeliczę je po kursie NBP, żeby wszystko było w jednej walucie.</p><label>Przelicz na<select name="convCur">${opts(choices, target)}</select></label>${r.countryCur && t.currency !== r.countryCur ? `<label class="check"><input type="checkbox" name="setTripCur" checked> Ustaw walutę wyjazdu na ${r.countryCur} (teraz ${t.currency || 'brak'})</label>` : ''}</fieldset>`; })()}
     ${r.start && !same ? `<label class="check"><input type="checkbox" name="setDates"${t.start ? '' : ' checked'}> Ustaw daty wyjazdu: ${esc(range)}</label>${t.start ? `<p class="small-note" style="margin:-6px 0 0 26px">Wyjazd ma teraz daty ${esc(dateRange(t))}. Bez zmiany dni z PDF trafią po kolei do obecnych dni.</p>` : ''}` : ''}
     ${r.tripUrl && t.planLink !== r.tripUrl ? `<label class="check"><input type="checkbox" name="tripLink" checked> Zapisz link do tego planu w Tripomatic – przycisk „Otwórz w Tripomatic” będzie w planie dni i na ekranie „Dziś”</label>` : ''}
     <label class="check"><input type="checkbox" name="titles" checked> Tytuły dni, np. „${esc(r.days[0]?.title || '')}”</label>
     <label class="check"><input type="checkbox" name="plan" checked> Miejsca do planu dni – z godzinami, czasem zwiedzania, opisami i mapą</label>
+    <label class="check"><input type="checkbox" name="hourscheck" checked> Sprawdź aktualne godziny otwarcia w OpenStreetMap (dane z Tripomatic mogą być nieaktualne)</label>
     <label class="check"><input type="checkbox" name="geo" checked> Znajdź na mapie miejsca, których współrzędnych nie ma w PDF (OpenStreetMap)</label>
     <label class="check"><input type="checkbox" name="hotels" checked> Hotele w planie dnia – zameldowanie, wymeldowanie, start z noclegu i powrót</label>
     <label class="check"><input type="checkbox" name="moves" checked> Przejazdy (${moves.length}) – autobus, transport publiczny, samochód, z opisem trasy. Krótkie spacery pomijam.</label>
@@ -2746,10 +3255,15 @@ function applyPdf(t, fd) {
   const oldPos = {};
   (t.days || []).forEach(day => (day.entries || []).forEach(e => { if (e.place && !e.role) (oldPos[normName(e.text)] ||= []).push(day.date); }));
   if (fd.get('tripLink') && r.tripUrl) t.planLink = r.tripUrl;
+  if (fd.get('setTripCur') && r.countryCur) t.currency = r.countryCur;
+  if (!t.tz && COUNTRY_TZ[r.country]) t.tz = COUNTRY_TZ[r.country];
+  const convCur = fd.get('convCur') || '';
+  const conv = (amount, cur) => !amount || !cur || !convCur || cur === convCur || !rateOf(cur) || !rateOf(convCur) ? {amount, cur} : {amount:Math.round(amount * rateOf(cur) / rateOf(convCur)), cur:convCur};
+  if (convCur) (t.items || []).forEach(it => { if (isTB(it) && fromTripomatic(it) && it.currency === r.srcCur && +it.amount) { const c = conv(+it.amount, it.currency); Object.assign(it, {amount:c.amount, currency:c.cur}); touch(it); } });
   if (replace) {
     // Tripomatic is the source of truth: drop every imported point, remember statuses to carry over
     (t.days || []).forEach(day => {
-      (day.entries || []).filter(e => e.place || e.role).forEach(e => { (carry[keyOf(e)] ||= []).push({book:e.book, itemId:e.itemId, lat:e.lat, lon:e.lon, geo:e.geo}); removeFrom(day.entries, e.id); });
+      (day.entries || []).filter(e => e.place || e.role).forEach(e => { (carry[keyOf(e)] ||= []).push({book:e.book, itemId:e.itemId, lat:e.lat, lon:e.lon, geo:e.geo, visit:e.visit, visitSet:e.visitSet, osmHours:e.osmHours, hoursAt:e.hoursAt, done:e.done}); removeFrom(day.entries, e.id); });
       touch(day);
     });
   }
@@ -2779,12 +3293,15 @@ function applyPdf(t, fd) {
           if (!fd.get('plan')) return;
           const c = r.coords[normName(p.name)];
           const lab = /POCZĄTEK|START/i.test(p.label) ? 'Początek wycieczki' : /KONIEC|END/i.test(p.label) ? 'Koniec wycieczki' : '';
-          const note = [lab, p.dur ? (p.end ? `${p.dur}, do ${p.end}` : p.dur) : '', p.note].filter(Boolean).join('. ').slice(0, 600);
-          e = {time:p.time || '', text:p.name, note, lat:c?.lat, lon:c?.lon, place:true, book:p.reserved ? 'topay' : undefined, link:r.links[normName(p.name)] || ''};
+          const note = [lab, p.note].filter(Boolean).join('. ').slice(0, 600);
+          e = {time:p.time || '', text:p.name, note, lat:c?.lat, lon:c?.lon, place:true, book:p.reserved ? 'topay' : undefined, link:r.links[normName(p.name)] || '', dur:p.dur ? (p.end ? `${p.dur}, do ${p.end}` : p.dur) : '', hoursPdf:p.hours || '', visit:guessVisit(p)};
         }
         const k = keyOf(e); if (have.has(k)) return; have.add(k);
         const c = carry[k]?.shift();
         if (c && e.lat == null && c.lat != null && (c.geo === 'osm' || c.geo === 'manual')) Object.assign(e, {lat:c.lat, lon:c.lon, geo:c.geo});
+        if (c?.visitSet) Object.assign(e, {visit:c.visit, visitSet:true});
+        if (c?.hoursAt) Object.assign(e, {osmHours:c.osmHours || '', hoursAt:c.hoursAt});
+        if (c?.done) e.done = true;
         if (c) {
           if (c.book) e.book = c.book;
           if (c.itemId !== undefined) e.itemId = c.itemId;
@@ -2802,9 +3319,10 @@ function applyPdf(t, fd) {
     const x = r.bookings[i]; if (!x) return;
     const di = x.dayIndex ? x.dayIndex - 1 : -1;
     const date = x.date ? (dates.includes(x.date) ? x.date : x.date) : di >= 0 ? dateFor(di, r.days[di]?.date) : '';
-    const base = {id:uid(), c:now() + k, src:'tripomatic', category:x.cat, title:x.name, amount:x.amount || '', currency:x.cur || t.currency || 'PLN', unit:'total', date, endDate:x.endDate || '', splitAmong:[], paidBy:'', link:r.links[normName(x.name)] || '', who:''};
+    const cv = conv(x.amount, x.cur);
+    const base = {id:uid(), c:now() + k, src:'tripomatic', category:x.cat, title:x.name, amount:cv.amount || '', currency:cv.cur || t.currency || 'PLN', unit:'total', date, endDate:x.endDate || '', splitAmong:[], paidBy:'', link:r.links[normName(x.name)] || '', who:''};
     const item = touch(x.reserved
-      ? {...base, kind:'cost', status:'todo', amount:x.amount || 0, note:'Zarezerwowane w Tripomatic. Uzupełnij cenę i szczegóły rezerwacji.'}
+      ? {...base, kind:'cost', status:'todo', amount:cv.amount || 0, note:'Zarezerwowane w Tripomatic. Uzupełnij cenę i szczegóły rezerwacji.'}
       : {...base, kind:'tobook', bookBy:'', note:'Z planu Tripomatic.'});
     (t.items ||= []).push(item);
     const dd = date && (t.days || []).find(d => d.date === date);
@@ -2886,9 +3404,61 @@ function setEntryBook(t, date, id, st) {
 }
 // keep the planned order: an entry without a time stays after the timed entry before it
 function orderEntries(list) {
+  // manual order (ord) first, then times; an entry without a time stays after the timed one before it
+  const base = (list || []).map((e, i) => ({e, i, o:e.ord ?? i * 10})).sort((a, b) => a.o - b.o || a.i - b.i);
   let carry = '';
-  return (list || []).map((e, i) => { if (e.time) carry = e.time; return {e, i, k:e.time || carry}; })
-    .sort((a, b) => a.k.localeCompare(b.k) || a.i - b.i).map(x => x.e);
+  return base.map((x, j) => { if (x.e.time) carry = x.e.time; return {e:x.e, j, k:x.e.time || carry}; })
+    .sort((a, b) => a.k.localeCompare(b.k) || a.j - b.j).map(x => x.e);
+}
+function entryDlg(t, date, id) {
+  const day = (t.days || []).find(d => d.date === date), e = day?.entries?.find(x => x.id === id); if (!e) return;
+  const dates = datesOf(t), hi = hoursInfo(e, date);
+  openDlg(`<form method="dialog" class="form" id="f-entry" data-trip="${t.id}" data-date="${date}" data-id="${id}">
+    <div class="dlg-head"><h2>Punkt planu</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <label>Nazwa<input name="text" value="${esc(e.text)}" required></label>
+    <div class="grid2"><label>Godzina<input type="time" name="time" value="${esc(e.time || '')}"></label><label>Czas zwiedzania<input name="dur" value="${esc(e.dur || '')}" placeholder="np. 1h 30min"></label></div>
+    <div class="grid2">
+      <label>Dzień<select name="date">${opts(dates.map((d, j) => [d, `Dzień ${j + 1}: ${fmtDate(d, {weekday:'short', day:'numeric', month:'short'})}`]), date)}</select></label>
+      ${e.role === 'move' ? '<span></span>' : `<label>Rodzaj wizyty<select name="visit">${opts([['', 'nie określono'], ...Object.entries(VISITS).map(([k, v]) => [k, VISIT_ICO[k] + ' ' + v])], e.visit || '')}</select></label>`}
+    </div>
+    <div class="entry-move"><span class="small-note">Kolejność w dniu</span><button type="button" class="btn small" data-act="entry-up">↑ Wyżej</button><button type="button" class="btn small" data-act="entry-down">↓ Niżej</button></div>
+    ${e.role === 'move' ? '' : `<fieldset><legend>Godziny otwarcia</legend>
+      <p class="small-note" style="margin:0">${hi ? `${esc(fmtDate(date, {weekday:'long', day:'numeric', month:'long'}))}: <b>${esc(hi.txt)}</b>${hi.warn ? ` – ⚠️ ${esc(hi.warn)}` : ''}<br>Źródło: ${hi.src}${hi.at ? `, sprawdzone ${esc(fmtDate(hi.at, {day:'numeric', month:'long'}))}` : ''}` : 'Brak danych o godzinach otwarcia.'}</p>
+      ${e.osmHours ? `<p class="small-note" style="margin:0">Pełne godziny z OpenStreetMap: <code>${esc(e.osmHours)}</code></p>` : ''}
+      <div class="actions">${e.lat != null ? '<button type="button" class="btn small" data-act="hours-one">Sprawdź teraz</button>' : ''}<a class="btn small ghost" href="${googleHoursUrl(e, t)}" target="_blank" rel="noopener">Sprawdź w Google</a></div>
+    </fieldset>`}
+    <label>Notatka<textarea name="note" rows="3">${esc(e.note || '')}</textarea></label>
+    ${e.place && !e.role ? '<p class="small-note" style="margin:0">Punkt z Tripomatic: przy ponownym imporcie z synchronizacją nazwa, godzina i dzień wrócą do wersji z Tripomatic. Rodzaj wizyty, status rezerwacji i godziny otwarcia zostaną.</p>' : ''}
+    <div class="dlg-foot"><button type="button" class="btn danger ghost" data-act="entry-del">Usuń</button><span class="grow"></span><button type="button" class="btn ghost" data-act="close-dlg">Anuluj</button><button class="btn primary">Zapisz</button></div>
+  </form>`);
+}
+function entryCtx() {
+  const f = $('#f-entry'); if (!f) return {};
+  const t = getTrip(f.dataset.trip), day = t?.days?.find(d => d.date === f.dataset.date), e = day?.entries?.find(x => x.id === f.dataset.id);
+  return {f, t, day, e};
+}
+function moveEntry(dir) {
+  const {t, day, e} = entryCtx(); if (!e) return;
+  const ord = orderEntries(day.entries), i = ord.indexOf(e);
+  // jump over transport segments: they stay between places
+  let j = i + dir; while (j >= 0 && j < ord.length && ord[j].role === 'move' && e.role !== 'move') j += dir;
+  if (j < 0 || j >= ord.length) return toast(dir < 0 ? 'To już pierwszy punkt dnia' : 'To już ostatni punkt dnia');
+  const before = ord.map(x => x.id).join();
+  ord.forEach((x, k) => { if (x.ord !== k * 10) { x.ord = k * 10; touch(x); } });
+  [ord[i].ord, ord[j].ord] = [ord[j].ord, ord[i].ord]; touch(ord[i]); touch(ord[j]);
+  if (orderEntries(day.entries).map(x => x.id).join() === before) { [ord[i].ord, ord[j].ord] = [ord[j].ord, ord[i].ord]; return toast('Kolejność wynika tu z godzin. Zmień godzinę punktu, żeby go przesunąć.'); }
+  touch(day); commit({noRender:true}); render(); toast(dir < 0 ? 'Przesunięto wyżej' : 'Przesunięto niżej');
+}
+function dayListText(t, date) {
+  const day = (t.days || []).find(d => d.date === date), dates = datesOf(t);
+  const list = orderEntries(day?.entries).filter(e => e.role !== 'move' && !/^hotel-/.test(e.role || ''));
+  const head = `Dzień ${dates.indexOf(date) + 1} – ${fmtDate(date, {weekday:'long', day:'numeric', month:'long'})}${day?.title ? ': ' + day.title : ''}`;
+  const parts = e => [e.dur, e.visit ? VISITS[e.visit] : '', ['topay', 'paid'].includes(entryBook(t, day, e)) ? 'zarezerwowane' : ''].filter(Boolean);
+  return head + '\n' + list.map((e, i) => { const p = parts(e); return `${i + 1}. ${e.time ? e.time + ' ' : ''}${e.text}${p.length ? ' – ' + p.join(', ') : ''}`; }).join('\n');
+}
+async function copyText(text, okMsg = 'Skopiowano') {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch { openDlg(`<div class="form"><div class="dlg-head"><h2>Skopiuj tekst</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div><textarea rows="12" id="copy-box">${esc(text)}</textarea><p class="small-note" style="margin:0">Zaznacz i skopiuj tekst.</p></div>`, d => d.querySelector('#copy-box').select()); }
 }
 const geoUrl = e => `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}`;
 const navUrl = (e, t) => 'https://www.google.com/maps/dir/?api=1&destination=' + (e.lat != null ? `${e.lat},${e.lon}` : encodeURIComponent(e.text + ', ' + (t?.destination || t?.name || '')));
@@ -2897,20 +3467,46 @@ function entryNums(t, day) {
   const pts = mapPoints(day), color = DAY_COLORS[Math.max(0, datesOf(t).indexOf(day?.date)) % DAY_COLORS.length];
   return {map:new Map(pts.map((e, i) => [e.id, i + 1])), color, any:pts.length > 0};
 }
+const firstSentence = txt => { const m = String(txt || '').match(/^.{20,}?[.!?](?=\s|$)/s); return m && m[0].length < txt.length ? m[0] : ''; };
+// one plan row: collapsed = number, time, name and small signals; tap opens details
+function entryRow(t, day, e, date, nums, today = false) {
+  const n = nums?.map.get(e.id), open = UI.openE?.has(e.id), move = e.role === 'move';
+  const st = day ? entryBook(t, day, e) : 'none', hi = date && !move ? hoursInfo(e, date) : null;
+  const badge = n ? `<span class="num-pin" style="background:${nums.color}">${n}</span>` : nums?.any ? '<span class="num-pin ghost" aria-hidden="true"></span>' : '';
+  const signals = [e.dur ? `<span>⏱ ${esc(e.dur)}</span>` : '', e.visit ? `<span title="${VISITS[e.visit]}">${VISIT_ICO[e.visit]}</span>` : '', hi?.warn ? `<span class="sig-warn" title="${esc(hi.warn)}">⚠️</span>` : ''].join('');
+  const chip = st !== 'none' ? `<span class="bk-chip bk-${st}">${esc(BOOK_OPTS.find(o => o[0] === st)[1])}</span>` : '';
+  const chk = today && !move ? `<input type="checkbox" class="done-chk" data-change="entry-done" data-date="${date}" data-id="${e.id}"${e.done ? ' checked' : ''} aria-label="Zwiedzone">` : '';
+  let det = '';
+  if (open) {
+    const canNav = e.lat != null || e.place;
+    const links = [
+      canNav && !move ? `<a class="btn small primary" href="${navUrl(e, t)}" target="_blank" rel="noopener">🧭 Nawiguj</a>` : '',
+      e.lat != null ? `<button type="button" class="btn small" data-act="map-focus" data-date="${date}" data-id="${e.id}">Na mapie</button>` : '',
+      e.lat == null && e.place && !move ? `<button type="button" class="btn small" data-act="geo-set" data-date="${date}" data-id="${e.id}">Ustaw lokalizację</button>` : '',
+      safeUrl(e.link) ? `<a class="btn small" href="${esc(e.link)}" target="_blank" rel="noopener">${/booking\.com/i.test(e.link) ? 'Booking' : 'Strona'}</a>` : '',
+      `<button type="button" class="btn small" data-act="entry-edit" data-date="${date}" data-id="${e.id}">Edytuj</button>`
+    ].join('');
+    const short = firstSentence(e.note), full = UI.fullE?.has(e.id);
+    det = `<div class="er-det">
+      ${e.visit || hi ? `<p class="er-info">${e.visit ? `<span>${VISIT_ICO[e.visit]} ${VISITS[e.visit]}</span>` : ''}${hi ? `<span class="${hi.warn ? 'warn' : ''}">🕒 ${esc(hi.txt)}${hi.warn ? ` – ⚠️ ${esc(hi.warn)}` : ''} <small class="muted">(${hi.src})</small>${hi.warn ? ` <a class="maplink" href="${googleHoursUrl(e, t)}" target="_blank" rel="noopener">sprawdź w Google</a>` : ''}</span>` : ''}</p>` : ''}
+      ${e.note ? `<p class="er-note">${esc(full || !short ? e.note : short)}${short ? ` <button type="button" class="linkbtn" data-act="note-more" data-id="${e.id}">${full ? 'mniej' : 'więcej'}</button>` : ''}</p>` : ''}
+      <div class="er-actions">${links}${day ? bookSel(t, day, e) : ''}${today ? '' : `<button type="button" class="icon-btn" data-act="del-entry" data-date="${date}" data-id="${e.id}" aria-label="Usuń punkt" title="Usuń punkt">🗑</button>`}</div>
+    </div>`;
+  }
+  return `<li id="e-${e.id}" class="er${e.done ? ' done' : ''}${open ? ' open' : ''}${move ? ' move' : ''}" data-act="entry-toggle" data-id="${e.id}">
+    <span class="time">${chk}${esc(e.time || '')}</span>
+    <div class="er-main"><div class="er-line">${badge}<span class="er-name">${esc(e.text)}${signals ? ` <span class="er-sig">${signals}</span>` : ''}</span>${chip}</div>${det}</div>
+  </li>`;
+}
 function entryHtml(e, t, date, nums) {
   const n = nums?.map.get(e.id);
-  const badge = n ? `<button type="button" class="num-pin" style="background:${nums.color}" data-act="map-focus" data-date="${date}" data-id="${e.id}" title="Pokaż na mapie" aria-label="Punkt ${n} na mapie">${n}</button>` : nums?.any ? '<span class="num-pin ghost" aria-hidden="true"></span>' : '';
-  const canNav = e.lat != null || (e.place && t);
-  const web = safeUrl(e.link) ? ` <a class="maplink" href="${esc(e.link)}" target="_blank" rel="noopener">${/booking\.com/i.test(e.link) ? 'booking' : 'strona'}</a>` : '';
-  const nav = canNav && e.role !== 'move' ? ` <a class="maplink" href="${navUrl(e, t)}" target="_blank" rel="noopener" title="Nawigacja z Twojej lokalizacji">nawiguj</a>` : '';
-  const fix = date && e.lat == null && e.place && e.role !== 'move' ? ` <button type="button" class="linkbtn" data-act="geo-set" data-date="${date}" data-id="${e.id}">ustaw lokalizację</button>` : '';
-  const onMap = e.lat != null && date ? ` <button type="button" class="linkbtn" data-act="map-focus" data-date="${date}" data-id="${e.id}">na mapie</button>` : '';
-  return `<span class="entry-txt">${badge}<span>${esc(e.text)}${nav}${onMap}${fix}${web}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span></span>`;
+  const badge = n ? `<span class="num-pin" style="background:${nums.color}">${n}</span>` : '';
+  return `<span class="entry-txt">${badge}<span>${esc(e.text)}${e.note ? `<small class="muted" style="display:block">${esc(e.note.length > 140 ? e.note.slice(0, 140) + '…' : e.note)}</small>` : ''}</span></span>`;
 }
 /* ========== in-app map: all places of a day, walking route, "nawiguj" per place ========== */
 const LEAFLET_SRC = [['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'], ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css']];
 const DAY_COLORS = ['#0F6E74', '#C63F33', '#7B4FB3', '#B97A0E', '#2E7D4F', '#1F5FA8', '#B0417A', '#4F6B2E', '#8A5A2B', '#3A7CA5', '#9C2F2F'];
-const ROUTES = {};
+const ROUTES = readJSON('wk.routes', {});
 async function loadLeaflet() {
   if (window.L) return window.L;
   for (const [js, css] of LEAFLET_SRC) {
@@ -2931,7 +3527,10 @@ async function walkRoute(pts) {
   if (ROUTES[key]) return ROUTES[key];
   const r = await fetchJSON(`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${pts.map(p => `${p.lon},${p.lat}`).join(';')}?overview=full&geometries=geojson`);
   const rt = r.routes?.[0]; if (!rt) throw new Error('brak trasy');
-  return ROUTES[key] = {line:rt.geometry.coordinates.map(([x, y]) => [y, x]), km:rt.distance / 1000, min:rt.duration / 60};
+  ROUTES[key] = {line:rt.geometry.coordinates.map(([x, y]) => [+y.toFixed(5), +x.toFixed(5)]), km:rt.distance / 1000, min:rt.duration / 60};
+  const keys = Object.keys(ROUTES); if (keys.length > 300) delete ROUTES[keys[0]];
+  LS.set('wk.routes', JSON.stringify(ROUTES));
+  return ROUTES[key];
 }
 async function mapDlg(t, date = '', focusId = '') {
   let L;
@@ -2999,6 +3598,96 @@ async function drawMap(date, focusId = '') {
   if (info && UI.map === M && M.date === date) info.textContent = km ? `Trasa piesza: ${numStr(km.toFixed(1))} km, ok. ${(h => h ? `${h} h${Math.round(min % 60) ? ' ' + Math.round(min % 60) + ' min' : ''}` : Math.max(1, Math.round(min)) + ' min')(Math.floor(min / 60))}${ok ? '' : ' (część odcinków w linii prostej)'}. Kliknij pinezkę, żeby nawigować.` : 'Kliknij pinezkę, żeby nawigować z Twojej lokalizacji.';
 }
 /* ========== finding coordinates of places (OpenStreetMap / Nominatim) ========== */
+const VISITS = {inside:'zwiedzanie w środku', outside:'tylko z zewnątrz', pass:'przejście / po drodze'};
+const VISIT_ICO = {inside:'🎟️', outside:'👀', pass:'🚶'};
+function guessVisit(p) {
+  const n = (p.note || '').toLowerCase();
+  if (/z zewnątrz|obchód dookoła|z poziomu ulicy|od strony ulicy|elewacj/.test(n)) return 'outside';
+  if (/przejś|przelotow|łącznik|po drodze|punkt orientacyjny|szybki kadr|przystanek na zdjęcia|odcinek przejściowy/.test(n)) return 'pass';
+  if (p.reserved || /wejście do środka|pełne wejście|w środku|wnętrz|zwiedzanie z przewodnikiem|bilet|rezerwacj|muzeum|zbiory|kolekcj/.test(n)) return 'inside';
+  return '';
+}
+const DOW = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'], DOW_ORDER = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'];
+const MONTHS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function dayMatches(spec, dow) {
+  for (const part of spec.split(',')) {
+    const [a, b] = part.trim().toLowerCase().split('-').map(x => x.trim());
+    const ia = DOW_ORDER.indexOf(a), ib = b ? DOW_ORDER.indexOf(b) : ia, id = DOW_ORDER.indexOf(dow);
+    if (ia < 0 || ib < 0) continue;
+    if (ia <= ib ? id >= ia && id <= ib : id >= ia || id <= ib) return true;
+  }
+  return false;
+}
+// a practical subset of the OpenStreetMap opening_hours syntax
+function osmHoursOn(str, date) {
+  const s = String(str || '').trim(); if (!s) return null;
+  if (/^24\/7$/.test(s)) return {state:'open', ranges:[['00:00', '24:00']]};
+  const d = parseD(date), dow = DOW[d.getDay()], mon = MONTHS_EN[d.getMonth()];
+  let res = null;
+  for (let rule of s.split(';')) {
+    rule = rule.trim(); if (!rule || /\b(PH|SH)\b/.test(rule) || /\d{4}/.test(rule)) continue;
+    const mm = rule.match(/^([A-Z][a-z]{2})(?:\s*-\s*([A-Z][a-z]{2}))?\s*:?\s+(?=[A-Z]|\d)/);
+    if (mm && MONTHS_EN.includes(mm[1].toLowerCase())) {
+      const a = MONTHS_EN.indexOf(mm[1].toLowerCase()), b = mm[2] ? MONTHS_EN.indexOf(mm[2].toLowerCase()) : a, m = MONTHS_EN.indexOf(mon);
+      if (!(a <= b ? m >= a && m <= b : m >= a || m <= b)) continue;
+      rule = rule.slice(mm[0].length).trim();
+    }
+    const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)(.*)$/);
+    const days = m ? m[1] : 'Mo-Su', rest = (m ? m[2] : rule).trim();
+    if (!dayMatches(days, dow)) continue;
+    if (/^(off|closed)$/i.test(rest)) { res = {state:'closed', ranges:[]}; continue; }
+    const ranges = [...rest.matchAll(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2}|24:00)\+?/g)].map(x => [x[1].padStart(5, '0'), x[2].padStart(5, '0')]);
+    if (ranges.length) res = {state:'open', ranges};
+  }
+  return res || {state:'unknown', ranges:[]};
+}
+function pdfHours(txt) {
+  if (!txt) return null;
+  if (/całą dobę|24/i.test(txt) && !/\d{1,2}:\d{2}\s*[–-]/.test(txt)) return {state:'open', ranges:[['00:00', '24:00']]};
+  if (/zamknięte|closed/i.test(txt)) return {state:'closed', ranges:[]};
+  const ranges = [...txt.matchAll(/(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/g)].map(x => [x[1].padStart(5, '0'), x[2].padStart(5, '0')]);
+  return ranges.length ? {state:'open', ranges} : null;
+}
+function hoursInfo(e, date) {
+  const osm = e.osmHours ? osmHoursOn(e.osmHours, date) : null;
+  const h = osm && osm.state !== 'unknown' ? {...osm, src:'OpenStreetMap', at:e.hoursAt} : (pdfHours(e.hoursPdf) ? {...pdfHours(e.hoursPdf), src:'Tripomatic'} : null);
+  if (!h) return null;
+  const txt = h.state === 'closed' ? 'zamknięte' : h.ranges.length === 1 && h.ranges[0][0] === '00:00' && h.ranges[0][1] === '24:00' ? 'całą dobę' : h.ranges.map(r => r.join('–')).join(', ');
+  let warn = '';
+  if (h.state === 'closed') warn = 'zamknięte w tym dniu';
+  else if (e.time && h.ranges.length && !h.ranges.some(([a, b]) => e.time >= a && e.time < (b === '00:00' ? '24:00' : b))) warn = `o ${e.time} będzie zamknięte`;
+  return {...h, txt, warn};
+}
+const googleHoursUrl = (e, t) => 'https://www.google.com/search?q=' + encodeURIComponent(`${e.text} ${t.destination || t.name || ''} godziny otwarcia`);
+async function checkHours(t, onlyDate = '', onlyId = '') {
+  if (!navigator.onLine) return toast('Sprawdzanie godzin wymaga internetu');
+  const todo = (t.days || []).filter(d => !onlyDate || d.date === onlyDate).flatMap(d => (d.entries || []).filter(e => e.lat != null && (e.place || onlyId) && !e.role && (!onlyId || e.id === onlyId)).map(e => ({d, e})));
+  if (!todo.length) return toast('Brak miejsc ze współrzędnymi do sprawdzenia');
+  let found = 0, i = 0; const pr = progress('Sprawdzam godziny otwarcia', todo.length);
+  for (const {d, e} of todo) {
+    if (pr.stopped) break;
+    i++; pr.step(i, e.text);
+    try {
+      const box = {s:e.lat - .004, n:e.lat + .004, w:e.lon - .005, e:e.lon + .005};
+      const name = e.text.replace(/^[^\p{L}\d]+/u, '').trim();
+      let res = await nominatim(name, box, true, 5, true);
+      if (!res.some(r => r.tags?.opening_hours)) res = res.concat(await nominatim(`${name}, ${t.destination || t.name || ''}`, null, false, 5, true));
+      const hit = res.filter(r => r.tags?.opening_hours && distKm(e, r) < .4).sort((a, b) => distKm(e, a) - distKm(e, b))[0];
+      e.osmHours = hit ? hit.tags.opening_hours : ''; e.hoursAt = localDate(); touch(e); touch(d);
+      if (hit) found++;
+    } catch {}
+  }
+  pr.done(); commit({noRender:!!dlg.open});
+  const warns = todo.filter(({d, e}) => hoursInfo(e, d.date)?.warn).length;
+  toast(`Godziny otwarcia: znalezione dla ${found} z ${todo.length} miejsc.${warns ? ` Uwaga: ${warns} ${plural(warns, 'miejsce może być zamknięte', 'miejsca mogą być zamknięte', 'miejsc może być zamkniętych')} w zaplanowanym czasie.` : ''}`);
+}
+const PROG = {stop:false};
+function progress(label, total) {
+  PROG.stop = false; const box = $('#progress'); box.hidden = false;
+  const set = (i, txt) => { $('#progress-txt').textContent = `${label}: ${i} z ${total}${txt ? ' – ' + txt : ''}`; $('#progress-bar').style.width = (total ? i / total * 100 : 0) + '%'; };
+  set(0);
+  return {step:set, get stopped() { return PROG.stop; }, done() { box.hidden = true; }};
+}
 const needsGeo = e => e.lat == null && e.geo !== 'none' && e.place && e.role !== 'move';
 function geoBox(t, day) {
   let pts = mapPoints(day);
@@ -3008,12 +3697,13 @@ function geoBox(t, day) {
   return {s:Math.min(...lats) - m, n:Math.max(...lats) + m, w:Math.min(...lons) - m, e:Math.max(...lons) + m, c:{lat:(Math.min(...lats) + Math.max(...lats)) / 2, lon:(Math.min(...lons) + Math.max(...lons)) / 2}};
 }
 let GEO_LAST = 0;
-async function nominatim(q, box, bounded, limit = 1) {
+async function nominatim(q, box, bounded, limit = 1, tags = false) {
   const wait = 1100 - (now() - GEO_LAST); if (wait > 0) await new Promise(r => setTimeout(r, wait));   // usage policy: max 1 request per second
   GEO_LAST = now();
   const p = new URLSearchParams({format:'jsonv2', q, limit:String(limit), 'accept-language':'pl,en'});
   if (box) { p.set('viewbox', `${box.w},${box.n},${box.e},${box.s}`); if (bounded) p.set('bounded', '1'); }
-  return (await fetchJSON('https://nominatim.openstreetmap.org/search?' + p)).map(x => ({lat:+x.lat, lon:+x.lon, label:x.display_name}));
+  if (tags) p.set('extratags', '1');
+  return (await fetchJSON('https://nominatim.openstreetmap.org/search?' + p)).map(x => ({lat:+x.lat, lon:+x.lon, label:x.display_name, tags:x.extratags || {}}));
 }
 async function geocodeEntry(t, day, e) {
   const box = geoBox(t, day);
@@ -3031,12 +3721,13 @@ async function findMissingCoords(t, onlyDate = '') {
   if (!navigator.onLine) return toast('Wyszukiwanie miejsc wymaga internetu');
   const todo = (t.days || []).filter(d => !onlyDate || d.date === onlyDate).flatMap(d => (d.entries || []).filter(needsGeo).map(e => ({d, e})));
   if (!todo.length) return toast('Wszystkie miejsca mają już współrzędne');
-  let ok = 0, i = 0;
+  let ok = 0, i = 0; const pr = progress('Szukam miejsc na mapie', todo.length);
   for (const {d, e} of todo) {
-    i++; toast(`Szukam na mapie: ${e.text} (${i} z ${todo.length})…`);
+    if (pr.stopped) break;
+    i++; pr.step(i, e.text);
     try { const h = await geocodeEntry(t, d, e); if (h) { Object.assign(e, {lat:h.lat, lon:h.lon, geo:'osm'}); touch(e); touch(d); ok++; } } catch {}
   }
-  commit({noRender:!!dlg.open});
+  pr.done(); commit({noRender:!!dlg.open});
   toast(ok === todo.length ? `Znaleziono wszystkie miejsca: ${ok}` : `Znaleziono ${ok} z ${todo.length}. Pozostałe ustaw ręcznie przyciskiem „ustaw lokalizację” przy miejscu.`);
 }
 function parseCoords(str) {
@@ -3065,6 +3756,44 @@ function setEntryGeo(f, pos, how) {
   if (!e) return;
   if (pos) Object.assign(e, {lat:pos.lat, lon:pos.lon, geo:how}); else { delete e.lat; delete e.lon; e.geo = 'none'; }
   touch(e); touch(day); closeDlg(); commit(); toast(pos ? 'Zapisano lokalizację' : 'Usunięto lokalizację');
+}
+/* ========== prepare a trip for using it without internet ========== */
+const tileXY = (lat, lon, z) => [Math.floor((lon + 180) / 360 * 2 ** z), Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** z)];
+async function prepareOffline(t) {
+  const steps = [['data', 'Dane wyjazdu'], ['docs', 'Dokumenty'], ['rates', 'Kursy walut'], ['pdf', 'Czytnik PDF'], ['map', 'Mapy okolic miejsc'], ['routes', 'Trasy piesze']];
+  openDlg(`<div class="form"><div class="dlg-head"><h2>📴 Przygotowanie na offline</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <ul class="list off-steps">${steps.map(([k, l]) => `<li id="off-${k}"><span>${l}</span><span class="muted">czekam…</span></li>`).join('')}</ul>
+    <p class="small-note" id="off-note" style="margin:0">${navigator.serviceWorker?.controller ? '' : 'Pełne działanie offline wymaga aplikacji otwartej z adresu https (GitHub Pages), najlepiej zainstalowanej na telefonie.'}</p></div>`);
+  const set = (k, txt, ok = true) => { const li = $('#off-' + k); if (li) li.lastElementChild.outerHTML = `<span class="${ok ? 'ok' : 'warn'}">${ok ? '✓' : '⚠️'} ${esc(txt)}</span>`; };
+  if (!navigator.onLine) { set('data', 'Brak internetu – połącz się i spróbuj ponownie', false); return; }
+  try { if (CFG.token && CFG.gistId) await sync(); set('data', 'zapisane na urządzeniu'); } catch { set('data', 'zapisane lokalnie, synchronizacja nie powiodła się', false); }
+  const docsTotal = (t.docs || []).length;
+  if (docsCloud() && docsTotal) { DL_FAIL.clear(); await ensureDocsCached(t); const miss = (t.docs || []).filter(m => !DOCS.some(d => d.id === m.id)).length; set('docs', `${docsTotal - miss} z ${docsTotal} na urządzeniu`, !miss); }
+  else set('docs', `${DOCS.filter(d => d.tripId === t.id).length} na urządzeniu`);
+  await refreshRates(true);
+  const curs = [...new Set((t.items || []).map(i => i.currency || 'PLN').concat(t.currency || []))].filter(c => c !== 'PLN');
+  set('rates', curs.length ? curs.map(c => RATES[c] ? `${c} z ${fmtDate(RATES[c].date)}` : `${c} brak`).join(', ') : 'nie są potrzebne', curs.every(c => RATES[c]));
+  try { await loadPdfJs(); set('pdf', 'gotowy'); } catch { set('pdf', 'nie udało się pobrać', false); }
+  const pts = (t.days || []).flatMap(mapPoints), tiles = new Set();
+  pts.forEach(p => [12, 13, 14, 15, 16].forEach(z => { const [x, y] = tileXY(p.lat, p.lon, z); tiles.add(`${z}/${x}/${y}`); }));
+  try { await loadLeaflet(); } catch {}
+  const list = [...tiles].slice(0, 700); let done = 0;
+  for (let i = 0; i < list.length; i += 4) {
+    await Promise.all(list.slice(i, i + 4).map(k => fetch(`https://tile.openstreetmap.org/${k}.png`, {mode:'no-cors'}).then(() => done++).catch(() => {})));
+    const li = $('#off-map'); if (li) li.lastElementChild.textContent = `${done} z ${list.length}…`;
+  }
+  set('map', pts.length ? `${done} fragmentów wokół ${pts.length} miejsc` : 'brak miejsc ze współrzędnymi', done > 0 || !pts.length);
+  let rOk = 0, rAll = 0;
+  for (const d of (t.days || []).filter(d => datesOf(t).includes(d.date))) {
+    const ps = mapPoints(d); let run = ps.length ? [ps[0]] : [];
+    const runs = [];
+    for (let i = 1; i < ps.length; i++) { if (distKm(ps[i - 1], ps[i]) < 4) run.push(ps[i]); else { runs.push(run); run = [ps[i]]; } }
+    if (run.length) runs.push(run);
+    for (const r of runs.filter(x => x.length > 1)) { rAll++; try { await walkRoute(r); rOk++; } catch {} }
+    const li = $('#off-routes'); if (li) li.lastElementChild.textContent = `${rOk} z ${rAll}…`;
+  }
+  set('routes', rAll ? `${rOk} z ${rAll} odcinków zapisanych` : 'brak tras do wyznaczenia', rOk === rAll);
+  $('#off-note') && ($('#off-note').textContent = 'Gotowe. Plan, dokumenty, mapy i trasy powinny działać bez internetu.');
 }
 function dayRouteUrl(entries) {
   const p = entries.filter(e => e.lat != null).slice(0, 10).map(e => `${e.lat},${e.lon}`);
@@ -3097,7 +3826,7 @@ function shareDlg(tripId) {
   const docsable = sh.files.filter(x => /^image\//.test(x.type) || /pdf/i.test(x.type) || /\.pdf$/i.test(x.name));
   const items = (t.items || []).filter(i => !isOpt(i));
   openDlg(`<div class="form" id="f-shared">
-    <div class="dlg-head"><h2>Udostępniono do Wycieczek</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
+    <div class="dlg-head"><h2>Udostępniono do Zwiedzajki</h2><button type="button" class="icon-btn" data-act="close-dlg" aria-label="Zamknij">✕</button></div>
     <p class="small-note" style="margin:0">${sh.files.length ? esc(sh.files.map(x => x.name).join(', ')) : 'Tekst: ' + esc(sh.text.slice(0, 120)) + (sh.text.length > 120 ? '…' : '')}</p>
     <label>Wyjazd<select id="share-trip">${opts([...DB.trips].sort((a, b) => (b.start || '').localeCompare(a.start || '')).map(x => [x.id, `${x.emoji || '🧳'} ${x.name}`]), t.id)}</select></label>
     <div class="actions" style="flex-direction:column;align-items:stretch${isPdf || isGeo || (!sh.files.length && sh.text) ? '' : ';display:none'}">
@@ -3288,7 +4017,7 @@ function buildIcs(t) {
       else add(e.id, e.text, {allDay:true, d:day.date});
     }
   }
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wycieczki//Organizer//PL', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${icsEsc(t.name)}`, ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zwiedzajka//Planer//PL', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${icsEsc(t.name)}`, ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 function exportIcs(t) {
   const ics = buildIcs(t);
@@ -3313,6 +4042,7 @@ function duplicateTrip(t) {
 }
 
 /* ========== events ========== */
+document.addEventListener('click', e => { $$('details.menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest('.menu-body [data-act], .menu-body a')) setTimeout(() => m.open = false, 0); }); }, true);
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act, t = currentTrip();
@@ -3347,7 +4077,8 @@ document.addEventListener('click', async e => {
     case 'book-opt-form': { const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const it = tr.items.find(i => i.id === f.dataset.item); if (it) bookOption(tr, it); break; }
     case 'del-item': {
       const f = $('#f-item'); const tr = getTrip(f.dataset.trip); const id = f.dataset.item;
-      if (await ask(f.dataset.kind === 'option' ? 'Usunąć tę opcję?' : f.dataset.kind === 'tobook' ? 'Usunąć z listy do zarezerwowania?' : 'Usunąć ten koszt?' + (docsFor(tr.id, id).length ? ' Zapisane przy nim pliki też znikną z telefonu.' : ''))) { removeFrom(tr.items, id); removeDocs(tr, d => d.itemId === id); commit(); toast('Usunięto'); }
+      if (docsFor(tr.id, id).length) { if (await ask('Usunąć tę pozycję? Zapisane przy niej pliki też znikną.')) { removeFrom(tr.items, id); removeDocs(tr, d => d.itemId === id); commit(); toast('Usunięto'); } }
+      else { closeDlg(); withUndo(f.dataset.kind === 'option' ? 'Usunięto opcję' : f.dataset.kind === 'tobook' ? 'Usunięto z listy do zarezerwowania' : 'Usunięto koszt', () => removeFrom(tr.items, id)); }
       break;
     }
     case 'rate-on-date': {
@@ -3364,10 +4095,60 @@ document.addEventListener('click', async e => {
     case 'copy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Skopiowano'); } catch { toast(el.dataset.text); } break;
     case 'del-entry': {
       const day = (t.days || []).find(d => d.date === el.dataset.date);
-      if (day) { removeFrom(day.entries, el.dataset.id); touch(day); commit(); }
+      if (day) withUndo('Usunięto punkt planu', () => { removeFrom(day.entries, el.dataset.id); touch(day); });
       break;
     }
-    case 'del-check': removeFrom(t.checklist, el.dataset.id); commit(); break;
+    case 'entry-edit': { const tr = t || UI.map?.t; if (tr) entryDlg(tr, el.dataset.date, el.dataset.id); break; }
+    case 'entry-up': moveEntry(-1); break;
+    case 'entry-toggle': {
+      if (e.target.closest('input,select,a,textarea,label,.er-det button')) break;
+      (UI.openE ||= new Set()); UI.openE.has(el.dataset.id) ? UI.openE.delete(el.dataset.id) : UI.openE.add(el.dataset.id); render(); break;
+    }
+    case 'note-more': (UI.fullE ||= new Set()); UI.fullE.has(el.dataset.id) ? UI.fullE.delete(el.dataset.id) : UI.fullE.add(el.dataset.id); render(); break;
+    case 'day-toggle': (UI.dayOpen ||= {})[el.dataset.date] = !dayOpen(t, el.dataset.date); render(); break;
+    case 'day-jump': { (UI.dayOpen ||= {})[el.dataset.date] = true; render(); $('#day-' + el.dataset.date)?.scrollIntoView({block:'start', behavior:'smooth'}); break; }
+    case 'days-all': { UI.dayOpen = {}; datesOf(t).forEach(d => UI.dayOpen[d] = el.dataset.open === '1'); render(); break; }
+    case 'att-toggle': e.preventDefault(); UI.attOpen = !UI.attOpen; render(); break;
+    case 'att-entry': { (UI.dayOpen ||= {})[el.dataset.date] = true; (UI.openE ||= new Set()).add(el.dataset.id); UI.flash = {id:el.dataset.id, until:now() + 2000}; const h = `#/t/${t.id}/plan`; if (location.hash === h) render(); else location.hash = h; break; }
+    case 'go-settings': location.hash = '#/ustawienia'; break;
+    case 'progress-stop': PROG.stop = true; break;
+    case 'print-plan': if (t) printPlan(t); break;
+    case 'more-sheet': if (t) moreSheet(t); break;
+    case 'close-dlg-link': closeDlg(); break;
+    case 'versions': versionsDlg(); break;
+    case 'version-open': versionView(el.dataset.v); break;
+    case 'version-restore-trip': {
+      const old = (UI.version?.trips || []).find(x => x.id === el.dataset.id); if (!old) break;
+      if (!(await ask(`Przywrócić wyjazd <b>${esc(old.name)}</b> do tej wersji? Obecny stan tego wyjazdu zostanie zastąpiony (zapiszę go też jako kopię na tym urządzeniu).`, 'Przywróć', false))) break;
+      LS.set('wk.backup.prerestore', JSON.stringify(DB)); restoreTrip(old); commit(); toast('Przywrócono wyjazd');
+      break;
+    }
+    case 'version-restore-all': {
+      const old = UI.version; if (!old) break;
+      if (!(await ask('Przywrócić wszystkie dane do tej wersji? Wyjazdy dodane później zostaną usunięte. Obecny stan zapiszę jako kopię na tym urządzeniu.', 'Przywróć wszystko', true))) break;
+      LS.set('wk.backup.prerestore', JSON.stringify(DB));
+      const keepIds = new Set((old.trips || []).map(x => x.id));
+      DB.trips.filter(x => !keepIds.has(x.id)).map(x => x.id).forEach(id => removeFrom(DB.trips, id));
+      (old.trips || []).forEach(restoreTrip);
+      if (old.templates) { const cur = new Set(templates().map(x => x.id)), keep = new Set(old.templates.map(x => x.id)); cur.forEach(id => { if (!keep.has(id)) DB.del[id] = now(); }); DB.templates = JSON.parse(JSON.stringify(old.templates)); DB.templates.forEach(x => { x.u = now(); delete DB.del[x.id]; }); }
+      commit(); toast('Przywrócono dane');
+      break;
+    }
+    case 'offline-prep': if (t) prepareOffline(t); break;
+    case 'search': if (t) searchDlg(t); break;
+    case 'search-entry': { const tr = getTrip($('#f-search').dataset.trip); closeDlg(); (UI.dayOpen ||= {})[el.dataset.date] = true; (UI.openE ||= new Set()).add(el.dataset.id); UI.flash = {id:el.dataset.id, until:now() + 2000}; const h = `#/t/${tr.id}/plan`; if (location.hash === h) render(); else location.hash = h; break; }
+    case 'search-item': { const tr = getTrip($('#f-search').dataset.trip), it = tr.items.find(i => i.id === el.dataset.id); closeDlg(); location.hash = `#/t/${tr.id}/${isOpt(it) ? 'opcje' : 'koszty'}`; setTimeout(() => itemForm(tr, it), 80); break; }
+    case 'search-tab': { const tr = getTrip($('#f-search').dataset.trip); closeDlg(); location.hash = `#/t/${tr.id}/${el.dataset.tab}`; break; }
+    case 'plan-snap': if (t) { const s0 = calc(t); t.plan0 = {at:localDate(), total:s0.est, byCat:{...s0.byCatEst}}; touch(t); commit(); toast('Zapisano obecny szacunek jako plan'); } break;
+    case 'split-share': if (t) { const text = splitText(t); if (navigator.share) navigator.share({title:'Rozliczenie: ' + t.name, text}).catch(() => {}); else copyText(text, 'Skopiowano rozliczenie'); } break;
+    case 'entry-down': moveEntry(1); break;
+    case 'entry-del': { const {t:tr, day, e} = entryCtx(); if (!e) break; closeDlg(); withUndo('Usunięto punkt planu', () => { removeFrom(day.entries, e.id); touch(day); }); break; }
+    case 'entry-done-btn': { const day = (t.days || []).find(d => d.date === el.dataset.date), e = day?.entries?.find(x => x.id === el.dataset.id); if (e) { e.done = true; touch(e); touch(day); commit(); toast(`✓ ${e.text}`, {action:'Cofnij', fn:() => { e.done = false; touch(e); commit(); }}); } break; }
+    case 'day-copy': if (t) copyText(dayListText(t, el.dataset.date), 'Skopiowano listę miejsc z tego dnia'); break;
+    case 'hours-day': if (t) { el.disabled = true; await checkHours(t, el.dataset.date); } break;
+    case 'hours-trip': if (t) { el.disabled = true; await checkHours(t); } break;
+    case 'hours-one': { const {f, t:tr, e} = entryCtx(); if (!e) break; el.disabled = true; el.textContent = 'Sprawdzam…'; await checkHours(tr, f.dataset.date, e.id); entryDlg(tr, f.dataset.date, e.id); break; }
+    case 'del-check': withUndo('Usunięto z listy', () => removeFrom(t.checklist, el.dataset.id)); break;
     case 'check-default': {
       t.checklist ||= [];
       const ppl = (t.people || []).map(p => p.id);
@@ -3378,7 +4159,25 @@ document.addEventListener('click', async e => {
       });
       commit(); break;
     }
-    case 'open-doc': { const d = DOCS.find(x => x.id === el.dataset.id); if (d && dlg.open && $('#f-item')) window.open(docUrl(d), '_blank'); else openDoc(el.dataset.id); break; }
+    case 'open-doc': openDoc(el.dataset.id); break;
+    case 'doc-close': docdlg.close(); break;
+    case 'doc-full': {
+      docdlg.classList.toggle('dlg-full'); el.textContent = docdlg.classList.contains('dlg-full') ? '⤡ Zmniejsz' : '⛶ Pełny ekran';
+      const box = $('#doc-view'), f = findDoc(docdlg.querySelector('[data-act=doc-del]')?.dataset.id);
+      if (f && !f.d.type.startsWith('image/') && box) { box.innerHTML = '<p class="muted" style="padding:16px">Wczytuję podgląd…</p>'; setTimeout(() => renderPdfPreview(DOCS.find(x => x.id === f.d.id).blob, box), 50); }
+      break;
+    }
+    case 'doc-del-ask': el.hidden = true; docdlg.querySelector('.doc-del-confirm').hidden = false; break;
+    case 'doc-del-cancel': docdlg.querySelector('.doc-del-confirm').hidden = true; docdlg.querySelector('[data-act=doc-del-ask]').hidden = false; break;
+    case 'doc-del': {
+      const id = el.dataset.id, f = findDoc(id); if (!f) break;
+      await removeDocs(f.t, d => d.id === id);
+      docdlg.close();
+      commit({noRender:dlg.open});
+      $$('.docs[data-trip]').forEach(b => { if (b.isConnected) b.outerHTML = docsBlock(b.dataset.trip, b.dataset.item); });
+      toast(f.d.meta ? 'Usunięto plik na wszystkich urządzeniach' : 'Usunięto plik');
+      break;
+    }
     case 'doc-x': {
       if (!el.classList.contains('confirm')) {
         el.classList.add('confirm'); el.textContent = 'Usuń?';
@@ -3410,7 +4209,7 @@ document.addEventListener('click', async e => {
       commit(); toast(n ? `Dodano zadania: ${n}` : 'Typowe zadania już są na liście'); break;
     }
     case 'edit-todo': { const x = (t.todos || []).find(y => y.id === el.dataset.id); if (x) todoForm(t, x); break; }
-    case 'del-todo': removeFrom(t.todos, el.dataset.id); commit(); break;
+    case 'del-todo': withUndo('Usunięto zadanie', () => removeFrom(t.todos, el.dataset.id)); break;
     case 'todo-who': {
       const x = (t.todos || []).find(y => y.id === el.dataset.id); if (!x) break;
       const ring = ['', ...(t.people || []).map(p => p.id)];
@@ -3482,7 +4281,7 @@ document.addEventListener('click', async e => {
     case 'geo-pick': setEntryGeo($('#f-geo'), {lat:+el.dataset.lat, lon:+el.dataset.lon}, 'manual'); break;
     case 'geo-clear': setEntryGeo($('#f-geo'), null); break;
     case 'map-open': if (t) mapDlg(t, el.dataset.date || ''); break;
-    case 'map-focus': if (t) mapDlg(t, el.dataset.date, el.dataset.id); break;
+    case 'map-focus': if (el.closest('details.menu')) el.closest('details.menu').open = false; if (t) mapDlg(t, el.dataset.date, el.dataset.id); break;
     case 'map-day': drawMap(el.dataset.date); break;
     case 'map-locate': {
       const M = UI.map; if (!M) break;
@@ -3529,7 +4328,7 @@ document.addEventListener('click', async e => {
     case 'check-reset': (t.checklist || []).forEach(c => { if (c.done) { c.done = false; touch(c); } }); commit(); break;
     case 'settle': if (t) settleForm(t, {from:el.dataset.from, to:el.dataset.to, amount:+el.dataset.amount}); break;
     case 'new-settle': if (t) settleForm(t); break;
-    case 'del-settle': if (await ask('Usunąć ten przelew z rozliczenia?')) { removeFrom(t.settlements, el.dataset.id); commit(); } break;
+    case 'del-settle': withUndo('Usunięto przelew', () => removeFrom(t.settlements, el.dataset.id)); break;
     case 'compare-pick': {
       const sel = (route()[0] === 'porownaj' ? route()[1] || '' : '').split(',');
       const trips = [...DB.trips].sort((a, b) => (b.c || 0) - (a.c || 0));
@@ -3542,7 +4341,7 @@ document.addEventListener('click', async e => {
     }
     case 'pick-xlsx': $('#file-xlsx').click(); break;
     case 'pick-json': $('#file-json').click(); break;
-    case 'export-json': download(`wycieczki-kopia-${localDate()}.json`, new Blob([JSON.stringify(DB, null, 1)], {type:'application/json'})); break;
+    case 'export-json': download(`zwiedzajka-kopia-${localDate()}.json`, new Blob([JSON.stringify(DB, null, 1)], {type:'application/json'})); break;
     case 'show-code': {
       const code = 'WK1:' + btoa(JSON.stringify({t:CFG.token, g:CFG.gistId, ...(docsCloud() ? {dt:CFG.docsToken, dr:CFG.docsRepo} : {})}));
       openDlg(`<div class="form">
@@ -3600,7 +4399,7 @@ document.addEventListener('submit', async e => {
     e.preventDefault();
     const fdp = new FormData(f), t = getTrip(f.dataset.trip), res = applyPdf(t, fdp);
     closeDlg(); commit(); refreshRates();
-    if (fdp.get('geo')) setTimeout(() => findMissingCoords(t), 2500);
+    setTimeout(async () => { if (fdp.get('geo')) await findMissingCoords(t); if (fdp.get('hourscheck')) await checkHours(t); }, 2500);
     return toast(`Plan: ${res.n} ${plural(res.n, 'punkt', 'punkty', 'punktów')}${res.gone ? `, usunięto ${res.gone} ${plural(res.gone, 'miejsce', 'miejsca', 'miejsc')}` : ''}${res.tbGone ? `, z listy do zarezerwowania −${res.tbGone}` : ''}${res.b ? `, nowe rezerwacje: ${res.b}` : ''}`);
   }
   if (f.id === 'f-places') {
@@ -3624,6 +4423,27 @@ document.addEventListener('submit', async e => {
       touch(day);
     });
     closeDlg(); commit(); return toast(`Dodano do planu: ${n} ${plural(n, 'miejsce', 'miejsca', 'miejsc')}`);
+  }
+  if (f.id === 'f-entry') {
+    e.preventDefault();
+    const {t, day, e:en} = entryCtx(); if (!en) return closeDlg();
+    const fd = new FormData(f), nd = fd.get('date');
+    Object.assign(en, {text:fd.get('text').trim(), time:fd.get('time') || '', dur:fd.get('dur').trim(), note:fd.get('note')});
+    if (fd.has('visit')) { en.visit = fd.get('visit'); en.visitSet = true; }
+    touch(en);
+    if (nd && nd !== day.date) {
+      // moving to another day: a copy with a new id, so other devices do not keep it in the old day
+      let target = t.days.find(d => d.date === nd);
+      if (!target) { target = {id:uid(), date:nd, title:'', entries:[]}; t.days.push(target); }
+      target.entries ||= [];
+      const moved = touch({...en, id:uid(), ord:Math.max(0, ...target.entries.map((x, i) => x.ord ?? i * 10)) + 10});
+      removeFrom(day.entries, en.id);
+      target.entries.push(moved); touch(target);
+      const it = moved.itemId && (t.items || []).find(x => x.id === moved.itemId);
+      if (it && !it.endDate && it.date === day.date) { it.date = nd; touch(it); }
+      toast(`Przeniesiono na ${fmtDate(nd, {weekday:'long', day:'numeric', month:'long'})}`);
+    }
+    touch(day); closeDlg(); commit(); return;
   }
   if (f.id === 'f-geo') {
     e.preventDefault();
@@ -3773,6 +4593,8 @@ document.addEventListener('change', e => {
     if (x) { x.done = el.checked; touch(x); commit(); }
     return;
   }
+  if (el.dataset.change === 'token-exp') { CFG[el.dataset.key] = el.value; saveCfg(); render(); return; }
+  if (el.dataset.change === 'entry-done') { const tr = currentTrip(), day = tr?.days?.find(d => d.date === el.dataset.date), en = day?.entries?.find(x => x.id === el.dataset.id); if (en) { en.done = el.checked; touch(en); touch(day); commit(); } return; }
   if (el.dataset.change === 'entry-book') return setEntryBook(currentTrip(), el.dataset.date, el.dataset.id, el.value);
   if (el.dataset.change === 'share-opt') {
     const tr = getTrip($('#f-share').dataset.trip);
@@ -3802,6 +4624,7 @@ document.addEventListener('input', e => {
   const f = e.target.form;
   if (f?.id === 'f-item' && /amount|rate|bagFee/.test(e.target.name)) updateItemForm(f);
   if (f?.id === 'f-conv') updateConv(f);
+  if (e.target.id === 'search-q') { const tr = getTrip($('#f-search').dataset.trip); $('#search-res').innerHTML = runSearch(tr, e.target.value); }
   if (e.target.id === 'mini-conv') { const r = rateOf(e.target.dataset.cur), v = parseNum(e.target.value); $('#mini-out').textContent = r && e.target.value ? fmt(v * r) : '—'; }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('day-title')) e.target.blur(); });
@@ -3834,6 +4657,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 if (location.hash.startsWith('#/udostepnione')) setTimeout(receiveShared, 0);
 syncIdle();
 if (!location.hash || location.hash === '#/' || location.hash === '#') { const on = DB.trips.find(x => isOngoing(x) && stageOf(x) !== 'idea'); if (on) history.replaceState(null, '', '#/t/' + on.id + '/dzis'); }
+setTimeout(() => { const w = tokenWarnings()[0]; if (w) toast(`🔑 ${w.label} ${w.days < 0 ? 'wygasł' : `wygasa za ${w.days} dni`}. Odnów go w Ustawieniach.`); }, 4000);
 render();
 loadDocs().then(() => { if (DOCS.length && !dlg.open) render(); });
 refreshRates();

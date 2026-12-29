@@ -1,4 +1,4 @@
-# Wycieczki – organizer i kosztorys
+# Zwiedzajka – planer i kosztorys wyjazdów
 
 Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Pages.
 
@@ -40,9 +40,18 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 3. Opcjonalnie: Ustawienia → Szyfrowanie → ustaw hasło.
 4. Na drugim urządzeniu wklej „kod dla rodziny”, a potem hasło szyfrowania (jeśli włączone).
 
+- **Plan dni**: edycja punktów (nazwa, godzina, czas zwiedzania, notatka), przenoszenie między dniami i zmiana kolejności, rodzaj wizyty (w środku / z zewnątrz / po drodze), kopiowanie listy miejsc dnia.
+- **Godziny otwarcia**: z PDF Tripomatic oraz aktualne z OpenStreetMap, z ostrzeżeniem, gdy miejsce może być zamknięte w zaplanowanym czasie.
+- **Ekran „Dziś”**: karta „Następny punkt” z nawigacją i odhaczaniem zwiedzonych miejsc.
+- **Bezpieczeństwo danych**: „Cofnij” po usunięciu, przywracanie wcześniejszych wersji z historii gista, przypomnienie o wygasającym tokenie.
+- **Offline**: przycisk „Przygotuj na offline” (dokumenty, kursy, mapy okolic miejsc, trasy piesze).
+- **Pogoda i zachód słońca** przy dniach planu i na ekranie „Dziś”, **drukowanie planu** (także zapis do PDF).
+- **Czytelność**: zwarte wiersze planu (szczegóły po dotknięciu), zwijane dni z paskiem dni, karta „Do ogarnięcia”, menu „⋯ Więcej” na rzadziej używane akcje, dolny pasek nawigacji na telefonie.
+- **Wyszukiwarka** w wyjeździe, **plan a rzeczywistość** w podsumowaniu, **udostępnianie rozliczenia**.
+
 ## Dokumenty w chmurze (opcjonalnie)
 
-1. Utwórz prywatne repozytorium, np. `wycieczki-dokumenty`.
+1. Utwórz prywatne repozytorium, np. `zwiedzajka-dokumenty`.
 2. Utwórz token fine-grained z dostępem tylko do tego repozytorium i uprawnieniem *Contents: Read and write*.
 3. W aplikacji: Ustawienia → Dokumenty w chmurze → wklej token i nazwę repozytorium.
 
@@ -52,3 +61,16 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 - Bez szyfrowania gist jest czytelny dla każdego, kto zna jego adres. Z szyfrowaniem w giście jest tylko zaszyfrowany blok.
 - Link podglądu prowadzi do osobnego gista zaszyfrowanego kluczem, który jest tylko w samym linku (po znaku #, nie trafia do serwera). Wyłączenie linku usuwa tego gista.
 - Hasła szyfrowania nie da się odzyskać. Kopie danych zostają na urządzeniach i w „Pobierz kopię .json”.
+
+
+## Bezpieczeństwo
+
+Strona ma politykę bezpieczeństwa treści (Content-Security-Policy), która pozwala uruchamiać tylko kod aplikacji i bibliotek z cdnjs/jsDelivr oraz łączyć się wyłącznie z potrzebnymi usługami. Jeśli kiedyś zmienisz kod w `index.html`, trzeba przeliczyć skrót (`sha256`) skryptu w tym nagłówku, inaczej przeglądarka zablokuje aplikację.
+
+## Autor i prawa autorskie
+
+Autor: **Tomasz Krępa**
+
+© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone. Kopiowanie, rozpowszechnianie i wykorzystywanie kodu lub jego części bez zgody autora jest zabronione. Szczegóły w pliku `LICENSE.txt`.
+
+Aplikacja korzysta z zewnętrznych usług i bibliotek na ich własnych licencjach: mapy i wyszukiwanie miejsc © współtwórcy OpenStreetMap (ODbL), trasy piesze – FOSSGIS/OSRM, pogoda – Open-Meteo (CC BY 4.0), kursy walut – NBP, biblioteki Leaflet (BSD-2), PDF.js (Apache 2.0), SheetJS (Apache 2.0).

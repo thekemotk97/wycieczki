@@ -1,0 +1,15 @@
+Zwiedzajka – planer i kosztorys wyjazdów
+Copyright © 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.
+
+Niniejsze oprogramowanie, w tym kod źródłowy, wygląd interfejsu, teksty i grafiki,
+jest utworem chronionym prawem autorskim. Bez pisemnej zgody autora zabronione jest
+jego kopiowanie, modyfikowanie, rozpowszechnianie, sprzedaż, udostępnianie osobom
+trzecim oraz wykorzystywanie w całości lub w części, w tym w innych projektach.
+
+Udostępnienie kodu w publicznym repozytorium służy wyłącznie uruchomieniu aplikacji
+i nie oznacza udzielenia jakiejkolwiek licencji.
+
+Zewnętrzne biblioteki i usługi wykorzystywane przez aplikację (m.in. Leaflet, PDF.js,
+SheetJS, dane OpenStreetMap, Open-Meteo, NBP) podlegają własnym licencjom.
+
+Kontakt w sprawie zgody na wykorzystanie: Tomasz Krępa.
