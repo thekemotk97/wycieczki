@@ -2557,7 +2557,7 @@ function pdfLines(items, xmin = -1, xmax = 1e9) {
 const PDF_MOVE = /^(Pieszo|Transportem publicznym|Autobusem|Samochodem|Pociągiem|Rowerem|Promem|Samolotem|Taksówką|Walk|Public transport|By car|By bus|By train)\b/i;
 const MOVE_NAME = {'transportem publicznym':['🚇', 'Transport publiczny'], 'autobusem':['🚌', 'Autobus'], 'samochodem':['🚗', 'Samochód'], 'pociągiem':['🚆', 'Pociąg'], 'promem':['⛴️', 'Prom'], 'samolotem':['✈️', 'Lot'], 'taksówką':['🚕', 'Taksówka'], 'rowerem':['🚲', 'Rower'], 'public transport':['🚇', 'Transport publiczny'], 'by car':['🚗', 'Samochód'], 'by bus':['🚌', 'Autobus'], 'by train':['🚆', 'Pociąg']};
 function parseTripomaticPdf(pages, links = []) {
-  const r = {title:'', start:'', end:'', days:[], bookings:[], coords:{}, links:{}, tripUrl:''};
+  const r = {title:'', start:'', end:'', days:[], bookings:[], coords:{}, links:{}, tripUrl:'', expected:{}};
   r.tripUrl = (links[0] || []).find(l => /tripomatic\.com\/.*trip\//i.test(l.url))?.url || '';
   const p1 = pdfLines(pages[0] || []);
   r.title = [...p1].sort((a, b) => b.s - a.s)[0]?.text || '';
@@ -2570,7 +2570,8 @@ function parseTripomaticPdf(pages, links = []) {
     endYear = +m[4]; r.start = ymd(endYear, monNum(m[3]), +m[1]); r.end = ymd(endYear, monNum(m[3]), +m[2]);
   }
   const endMonth = r.end ? +r.end.slice(5, 7) : 12;
-  const headOf = items => items.find(i => i.y > 750 && i.s >= 13.5 && i.x < 160);
+  // icons are drawn as large private-use glyphs; a real heading must contain letters
+  const headOf = items => items.find(i => i.y > 750 && i.s >= 13.5 && i.x < 160 && /\p{L}/u.test(i.t.replace(/[\ue000-\uf8ff]/g, '')));
   const dateOf = (items, h) => h && items.find(i => i.x > 350 && Math.abs(i.y - h.y) < 6 && /^\d{1,2}\s+\p{L}{3,}/u.test(i.t.trim()));
   const LABEL = /^(POCZĄTEK WYCIECZKI|KONIEC WYCIECZKI|ZAMELDOWANIE|WYMELDOWANIE|NOCLEG|START OF TRIP|END OF TRIP|CHECK-IN|CHECK-OUT|ACCOMMODATION)$/i;
   const MOVE = PDF_MOVE;
@@ -2578,6 +2579,16 @@ function parseTripomaticPdf(pages, links = []) {
   let phase = 'pre', day = null, place = null, mode = '', label = '', lastName = false, lastY = 0;
   pages.forEach((items, pi) => {
     const h = headOf(items), dIt = dateOf(items, h);
+    if (h && /przegląd|overview/i.test(h.t)) {
+      // "20 sty … 10 aktywności" – used to check that no place was missed
+      const dates = pdfLines(items, 0, 120).map(l => ({y:l.y, m:l.text.match(/^(\d{1,2})\s+(\p{L}{3,})\.?$/u)})).filter(x => x.m);
+      for (const l of pdfLines(items, 120, 450)) {
+        const c = l.text.match(/^(\d+)\s+(?:aktywno|activit)/i); if (!c) continue;
+        const d = dates.filter(x => Math.abs(x.y - l.y) < 16).sort((p, q) => Math.abs(p.y - l.y) - Math.abs(q.y - l.y))[0];
+        if (d) r.expected[d.m[1] + ' ' + d.m[2].toLowerCase().slice(0, 3)] = +c[1];
+      }
+      return;
+    }
     if (h && /lista kontrolna|booking checklist|reservation checklist/i.test(h.t)) {
       let sect = '';
       const rows = [];
@@ -2600,7 +2611,7 @@ function parseTripomaticPdf(pages, links = []) {
     if (h && dIt) {
       phase = 'days';
       const dm = dIt.t.trim().match(/^(\d{1,2})\s+(\p{L}+)/u), mo = monNum(dm[2]);
-      day = {title:h.t.trim(), date:mo && endYear ? ymd(mo > endMonth ? endYear - 1 : endYear, mo, +dm[1]) : '', places:[]};
+      day = {title:h.t.trim(), date:mo && endYear ? ymd(mo > endMonth ? endYear - 1 : endYear, mo, +dm[1]) : '', places:[], key:dm[1] + ' ' + dm[2].toLowerCase().slice(0, 3)};
       r.days.push(day); place = null; mode = ''; label = ''; lastName = false;
     } else if (h) { if (phase === 'days') phase = 'details'; if (phase !== 'details') return; }
     if (phase === 'days') {
@@ -2687,6 +2698,9 @@ function pdfDlg(t, r) {
   const goneTB = (t.items || []).filter(i => isTB(i) && !newNames.has(normName(i.title)) && (fromTripomatic(i) || (fromPlanSel(i) && goneSet.has(normName(i.title)))));
   const keepCost = (t.items || []).filter(i => isCost(i) && !newNames.has(normName(i.title)) && (fromTripomatic(i) || (fromPlanSel(i) && goneSet.has(normName(i.title)))));
   UI.pdfGone = {count:gone.length, tb:goneTB.map(i => i.id)};
+  const missed = r.days.map(d => ({d, got:d.places.filter(p => p.type !== 'move' && !p.label).length, want:r.expected[d.key]})).filter(x => x.want && x.got < x.want);
+  const oldCount = (t.days || []).reduce((a, d) => a + (d.entries || []).filter(e => e.place && !e.role).length, 0);
+  const suspicious = missed.length > 0 || (oldCount > 10 && gone.length > Math.max(5, oldCount * .3));
   const list = a => esc(a.slice(0, 12).join(', ')) + (a.length > 12 ? ` i ${a.length - 12} więcej` : '');
   const withC = places.filter(p => r.coords[normName(p.name)]).length;
   const same = t.start === r.start && t.end === r.end;
@@ -2707,7 +2721,9 @@ function pdfDlg(t, r) {
     <label class="check"><input type="checkbox" name="geo" checked> Znajdź na mapie miejsca, których współrzędnych nie ma w PDF (OpenStreetMap)</label>
     <label class="check"><input type="checkbox" name="hotels" checked> Hotele w planie dnia – zameldowanie, wymeldowanie, start z noclegu i powrót</label>
     <label class="check"><input type="checkbox" name="moves" checked> Przejazdy (${moves.length}) – autobus, transport publiczny, samochód, z opisem trasy. Krótkie spacery pomijam.</label>
-    ${hasOld ? `<label class="check"><input type="checkbox" name="replace" checked> Zaktualizuj plan według nowego PDF: kolejność, dni i miejsca jak w Tripomatic. Statusy rezerwacji i Twoje własne dopisane punkty zostaną.</label>
+    ${missed.length ? `<p class="note warn" style="margin:0">Nie udało mi się odczytać wszystkich miejsc: ${missed.map(x => `${esc(fmtDate(x.d.date, {day:'numeric', month:'short'}))} – ${x.got} z ${x.want}`).join(', ')}. Synchronizacja jest wyłączona, żeby nic nie zniknęło z planu. Podeślij mi ten PDF, a poprawię odczyt.</p>` : ''}
+    ${!missed.length && suspicious && hasOld ? `<p class="note warn" style="margin:0">Z planu zniknęłoby ${gone.length} miejsc. To dużo, więc synchronizację zostawiłem wyłączoną. Jeśli w Tripomatic naprawdę je usunąłeś, zaznacz ją poniżej.</p>` : ''}
+    ${hasOld ? `<label class="check"><input type="checkbox" name="replace"${suspicious ? '' : ' checked'}> Zaktualizuj plan według nowego PDF: kolejność, dni i miejsca jak w Tripomatic. Statusy rezerwacji i Twoje własne dopisane punkty zostaną.</label>
       <div class="small-note" style="margin:-6px 0 0 26px;display:grid;gap:4px">
         <span>${gone.length ? `Zniknie z planu, bo nie ma tego w nowym PDF: <b>${list(gone)}</b>.` : 'Żadne miejsce nie zniknie – wszystkie są w nowym PDF.'}</span>
         ${goneTB.length ? `<span>Z listy „Do zarezerwowania” usunę: ${list(goneTB.map(i => i.title))}.</span>` : ''}
