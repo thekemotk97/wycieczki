@@ -13,7 +13,7 @@
 <meta name="author" content="Tomasz Krępa">
 <meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
 <meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RrxNiUeiIOPFsV8YjbakVPNx9XxeCIcaQckBCm6Eka4=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZxeqkgEPULr0xqg3lA4KDPhV6JLKacTwVczXshF3FoA=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zwiedzajka">
 <title>Zwiedzajka – planer i kosztorys wyjazdów</title>
@@ -444,6 +444,10 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 
 /* manual Info entries */
 .form[data-kind=tobook][data-cat=flights] .dt-end{display:block!important}
+.form:not([data-cat=stay]) .only-stay{display:none}
+.idea-line .stay-only{display:none}
+.idea-line.is-stay .stay-only{display:flex}
+.idea-bf{margin:8px 0 0}
 .form .only-info{display:none}
 .form[data-kind=info] .only-info{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .form[data-kind=info] .no-info{display:none!important}
@@ -1639,8 +1643,8 @@ function ideaTimes(i) {
   return (fl2.length ? `<small class="idea-detail">${fl2.map(l => `${l.provider ? esc(l.provider) + ' ' : ''}${l.origin || l.dest ? `<b class="idea-route">${flightRoute(l.origin, l.dest)}</b>` : ''}${l.time || l.endTime ? `<br>tam ${leg(l.date || i.start, l.time, l.endTime)}` : ''}${l.retTime || l.retEndTime ? `<br>powrót ${leg(l.retDate || i.end, l.retTime, l.retEndTime)}` : ''}`).join('<br>')}</small>` : '') + (os ? `<small class="idea-onsite">⏱ na miejscu ${os.txt}</small>` : '');
 }
 function ideaStay(i) {
-  const st = (i.lines || []).filter(l => l.cat === 'stay' && l.provider);
-  return st.length ? `<small class="idea-detail">${st.map(l => esc(l.provider)).join(', ')}</small>` : '';
+  const st = (i.lines || []).filter(l => l.cat === 'stay' && (l.provider || l.breakfast));
+  return st.length ? `<small class="idea-detail">${st.map(l => `${esc(l.provider || '')}${l.breakfast ? `${l.provider ? ' · ' : ''}🥐 ze śniadaniem` : ''}`).join(', ')}</small>` : '';
 }
 function ideaLinks(i) {
   const ls = (i.lines || []).filter(l => safeUrl(l.link));
@@ -1672,7 +1676,7 @@ function ideasCard() {
   </section>`;
 }
 const legLabels = cat => cat === 'flights' ? ['Tam – wylot', 'Tam – przylot'] : [catOf(cat).from, catOf(cat).to];
-const ideaRow = (l = {}) => { const fl = (l.cat || 'other') === 'flights', [lf, lt] = legLabels(l.cat || 'other'), more = fl || !!(l.link || l.provider || l.date || l.time || l.endDate || l.endTime || l.note); return `<div class="idea-line${fl ? ' is-flight' : ''}" data-lid="${esc(l.id || '')}">
+const ideaRow = (l = {}) => { const fl = (l.cat || 'other') === 'flights', st = l.cat === 'stay', [lf, lt] = legLabels(l.cat || 'other'), more = fl || !!(l.link || l.provider || l.date || l.time || l.endDate || l.endTime || l.note); return `<div class="idea-line${fl ? ' is-flight' : ''}${st ? ' is-stay' : ''}" data-lid="${esc(l.id || '')}">
   <div class="idea-main">
     <select name="cat" aria-label="Kategoria">${opts(IDEA_CATS.map(k => [k, catOf(k).ico + ' ' + catOf(k).name]), l.cat || 'other')}</select>
     <input name="label" value="${esc(l.label || '')}" placeholder="Opis, np. lot Ryanair" aria-label="Opis">
@@ -1682,6 +1686,7 @@ const ideaRow = (l = {}) => { const fl = (l.cat || 'other') === 'flights', [lf, 
     <button type="button" class="btn small ghost idea-more-btn" data-act="idea-line-more" aria-expanded="${more}">${more ? 'Mniej' : 'Szczegóły'}</button>
     <button type="button" class="icon-btn" data-act="idea-line-del" aria-label="Usuń pozycję">✕</button>
   </div>
+  <label class="check stay-only idea-bf"><input type="checkbox" name="breakfast"${l.breakfast ? ' checked' : ''}> 🥐 Śniadanie w cenie</label>
   <div class="idea-more"${more ? '' : ' hidden'}>
     <label>Link do oferty<input name="link" type="url" value="${esc(l.link || '')}" placeholder="https://… (np. z Google Flights, Booking)"></label>
     <label>Linia / hotel / firma<input name="provider" value="${esc(l.provider || '')}" placeholder="np. Ryanair, Hotel Plaka"></label>
@@ -1717,13 +1722,14 @@ function ideaFromForm(f) {
   return {name:f.name.value.trim(), when:f.when.value.trim(), start:start && end ? start : '', end:start && end ? end : '', nights:Math.max(0, parseInt(f.nights.value) || 0), persons:Math.max(1, parseInt(f.persons.value) || 1), note:f.note.value,
     lines:$$('.idea-line', f).map(r => ({id:r.dataset.lid, cat:v(r, 'cat'), label:v(r, 'label'), amount:parseNum(v(r, 'amount')) || '', currency:v(r, 'currency'), unit:v(r, 'unit'),
       link:v(r, 'link'), provider:v(r, 'provider'), date:v(r, 'date'), time:v(r, 'time'), endDate:v(r, 'endDate'), endTime:v(r, 'endTime'), note:v(r, 'note'),
+      ...(v(r, 'cat') === 'stay' ? {breakfast:r.querySelector('[name=breakfast]').checked} : {}),
       ...(v(r, 'cat') === 'flights' ? {origin:v(r, 'origin'), dest:v(r, 'dest'), retDate:v(r, 'retDate'), retTime:v(r, 'retTime'), retEndDate:v(r, 'retEndDate'), retEndTime:v(r, 'retEndTime')} : {})}))};
 }
 function ideaSum() {
   const f = $('#f-idea'); if (!f) return;
   const tmp = ideaFromForm(f), c = ideaCalc(tmp);
   if (tmp.start && tmp.end) { f.nights.value = ideaNights(tmp); f.nights.readOnly = true; f.querySelector('.nights-hint').textContent = 'policzone z dat'; } else { f.nights.readOnly = false; f.querySelector('.nights-hint').textContent = ''; }
-  $$('.idea-line', f).forEach(r => { const k = r.querySelector('[name=cat]').value, [lf, lt] = legLabels(k); r.querySelector('.lbl-from').textContent = lf; r.querySelector('.lbl-to').textContent = lt; r.classList.toggle('is-flight', k === 'flights'); });
+  $$('.idea-line', f).forEach(r => { const k = r.querySelector('[name=cat]').value, [lf, lt] = legLabels(k); r.querySelector('.lbl-from').textContent = lf; r.querySelector('.lbl-to').textContent = lt; r.classList.toggle('is-flight', k === 'flights'); r.classList.toggle('is-stay', k === 'stay'); });
   const os = ideaOnSite(tmp); if (os) $('#idea-sum').dataset.onsite = os.txt; else delete $('#idea-sum').dataset.onsite;
   const need = [...new Set(tmp.lines.map(l => l.currency))].filter(cur => rateOf(cur) == null);
   if (need.length && navigator.onLine) Promise.all(need.map(cur => ensureRate(cur).catch(() => {}))).then(() => { if (need.some(cur => rateOf(cur) != null)) ideaSum(); });
@@ -1734,7 +1740,7 @@ function planFromIdea(idea) {
   const curs = {}; (idea.lines || []).forEach(l => { if (l.currency !== 'PLN') curs[l.currency] = (curs[l.currency] || 0) + 1; });
   const cur = Object.entries(curs).sort((a, b) => b[1] - a[1])[0]?.[0] || 'PLN';
   const t = touch({id:uid(), c:now(), name:idea.name, emoji:idea.emoji || '', destination:idea.name, start:idea.start || '', end:idea.end || '', currency:cur, persons:+idea.persons || 1, notes:idea.note || '',
-    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', origin:l.origin || '', dest:l.dest || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
+    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', breakfast:l.cat === 'stay' && !!l.breakfast, origin:l.origin || '', dest:l.dest || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
     people:[], days:[], checklist:[], settlements:[], todos:[]});
   DB.trips.push(t); idea.tripId = t.id; touch(idea); commit();
   location.hash = `#/t/${t.id}/koszty`;
@@ -1899,7 +1905,7 @@ function tabToday(t) {
     <section class="card"><h3>Nocleg</h3>
       ${stay ? `<p class="stay-name">${esc(stay.provider || stay.title)}</p>
         ${stay.address ? `<p style="margin:4px 0 0">${esc(stay.address)}</p>` : '<p class="muted" style="margin:4px 0 0">Brak adresu – uzupełnij go w rezerwacji.</p>'}
-        <dl class="kv" style="margin-top:10px">${stay.date === D && stay.time ? `<dt>Zameldowanie</dt><dd>${esc(stay.time)}</dd>` : ''}${stay.endDate ? `<dt>Wymeldowanie</dt><dd>${esc(fmtDate(stay.endDate, {weekday:'short', day:'numeric', month:'short'}))}${stay.endTime ? ', ' + esc(stay.endTime) : ''}</dd>` : ''}${stay.bookingRef ? `<dt>Nr rezerwacji</dt><dd><span class="ref">${esc(stay.bookingRef)}</span><button class="copy" data-act="copy" data-text="${esc(stay.bookingRef)}">Kopiuj</button></dd>` : ''}</dl>
+        <dl class="kv" style="margin-top:10px">${stay.date === D && stay.time ? `<dt>Zameldowanie</dt><dd>${esc(stay.time)}</dd>` : ''}${stay.breakfast ? '<dt>Śniadanie</dt><dd>🥐 w cenie</dd>' : ''}${stay.endDate ? `<dt>Wymeldowanie</dt><dd>${esc(fmtDate(stay.endDate, {weekday:'short', day:'numeric', month:'short'}))}${stay.endTime ? ', ' + esc(stay.endTime) : ''}</dd>` : ''}${stay.bookingRef ? `<dt>Nr rezerwacji</dt><dd><span class="ref">${esc(stay.bookingRef)}</span><button class="copy" data-act="copy" data-text="${esc(stay.bookingRef)}">Kopiuj</button></dd>` : ''}</dl>
         <div class="big-actions">${stay.address ? `<a class="btn small primary" href="${navUrl(stay.address)}" target="_blank" rel="noopener">Nawiguj</a><a class="btn small" href="${mapsUrl(stay.address)}" target="_blank" rel="noopener">Mapa</a>` : ''}${safeUrl(stay.link) ? `<a class="btn small" href="${esc(stay.link)}" target="_blank" rel="noopener">Rezerwacja</a>` : ''}</div>
         ${docsFor(t.id, stay.id).length ? `<div style="margin-top:12px">${docsBlock(t.id, stay.id)}</div>` : ''}`
       : '<p class="muted">Na ten dzień nie ma noclegu z datami. Dodaj daty zameldowania i wymeldowania w rezerwacji noclegu.</p>'}
@@ -2352,6 +2358,7 @@ function tabInfo(t) {
     const rows = [];
     if (it.bookingRef) rows.push(['Nr rezerwacji', `<span class="ref">${esc(it.bookingRef)}</span><button class="copy" data-act="copy" data-text="${esc(it.bookingRef)}">Kopiuj</button>`]);
     const rt = hasReturn(it);
+    if (it.category === 'stay' && it.breakfast) rows.push(['Śniadanie', '🥐 w cenie']);
     if (it.category === 'flights' && (it.origin || it.dest)) rows.push(['Trasa', flightRoute(it.origin, it.dest) + (rt ? ` i z powrotem` : '')]);
     if (it.date || it.time) rows.push([rt ? 'Tam – wylot' : c.from, esc(when(it.date, it.time))]);
     if (it.endDate || it.endTime) rows.push([rt ? 'Tam – przylot' : c.to, esc(when(it.endDate, it.endTime))]);
@@ -2841,6 +2848,7 @@ function itemForm(t, it, pre = {}) {
         <label>Numer rezerwacji<input name="bookingRef" value="${esc(src.bookingRef || '')}" autocomplete="off"></label>
         <label>Bezpłatna anulacja do<input type="date" name="freeCancel" value="${esc(src.freeCancel || '')}"></label>
       </div>
+      <label class="check only-stay"><input type="checkbox" name="breakfast"${src.breakfast ? ' checked' : ''}> 🥐 Śniadanie w cenie</label>
       <label class="no-opt">Adres<input name="address" value="${esc(src.address || '')}" placeholder="ulica, miasto"></label>
       <div class="only-flights bag-box">
         <div class="grid2">
@@ -2944,6 +2952,7 @@ function saveItem(f) {
     amount:parseNum(fd.get('amount')), currency:fd.get('currency'), unit:fd.get('unit'),
     link:fd.get('link').trim(), date:fd.get('date') || '', time:fd.get('time') || '', endDate:fd.get('endDate') || '', endTime:fd.get('endTime') || '',
     note:fd.get('note'),
+    breakfast:fd.get('category') === 'stay' && !!fd.get('breakfast'),
     ...(fd.get('category') === 'flights' ? {origin:(fd.get('origin') || '').trim(), dest:(fd.get('dest') || '').trim(), retDate:fd.get('retDate') || '', retTime:fd.get('retTime') || '', retEndDate:fd.get('retEndDate') || '', retEndTime:fd.get('retEndTime') || ''} : {origin:'', dest:'', retDate:'', retTime:'', retEndDate:'', retEndTime:''}),
     bag:fd.get('category') === 'flights' ? fd.get('bag') || '' : '', bagFee:fd.get('category') === 'flights' ? parseNum(fd.get('bagFee')) : 0, bagNote:fd.get('category') === 'flights' ? fd.get('bagNote').trim() : ''
   });
@@ -3236,7 +3245,7 @@ function parseBooking(text) {
       if (dm) cancel = {date:addDays(ci.date, -+dm[1])};
       else if (/day of arrival|arrival day|dnia przyjazdu|dzień przyjazdu|dniu przyjazdu/i.test(cancelLine)) cancel = {date:ci.date};
     }
-    return [{...base, category:'stay', title:prov ? `Nocleg: ${prov}` : 'Nocleg', provider:prov, address, date:ci?.date || '', time:ci?.time || '', endDate:co?.date || '', endTime:co?.time || '', freeCancel:cancel?.date || ''}];
+    return [{...base, category:'stay', breakfast:!!board && !/bez wyżywienia|room only/i.test(board), title:prov ? `Nocleg: ${prov}` : 'Nocleg', provider:prov, address, date:ci?.date || '', time:ci?.time || '', endDate:co?.date || '', endTime:co?.time || '', freeCancel:cancel?.date || ''}];
   }
   const d = findDates(raw)[0]?.v || '', tm = findTimes(raw)[0] || '';
   if (!cancel && cancelLine && d) {
@@ -4596,6 +4605,7 @@ document.addEventListener('click', async e => {
       set('date', x.date, 'daty'); set('time', x.time, 'godziny'); set('endDate', x.endDate, 'daty'); set('endTime', x.endTime, 'godziny');
       set('address', x.address, 'adres'); set('freeCancel', x.freeCancel, 'bezpłatna anulacja');
       if (x.category === 'flights' && f.category.value !== 'flights') { f.category.value = 'flights'; updateItemForm(f); }
+      if (x.breakfast && f.breakfast && !f.breakfast.checked) { f.breakfast.checked = true; got.push('śniadanie w cenie'); }
       set('origin', x.origin, 'trasa'); set('dest', x.dest, 'trasa'); set('retDate', x.retDate, 'powrót'); set('retTime', x.retTime, 'powrót'); set('retEndDate', x.retEndDate, 'powrót'); set('retEndTime', x.retEndTime, 'powrót');
       if (x.amount) { set('amount', numStr(x.amount), 'kwota'); if (x.currency) set('currency', x.currency); }
       if (x.status) set('status', x.status, x.status === 'onsite' ? 'płatność na miejscu' : 'opłacone');
