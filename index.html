@@ -13,7 +13,7 @@
 <meta name="author" content="Tomasz Krępa">
 <meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
 <meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZxeqkgEPULr0xqg3lA4KDPhV6JLKacTwVczXshF3FoA=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3uNjX3MXuq3k/WqAkQr9jHRzipVkPTzzaDRq/KuEecY=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zwiedzajka">
 <title>Zwiedzajka – planer i kosztorys wyjazdów</title>
@@ -448,6 +448,10 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .idea-line .stay-only{display:none}
 .idea-line.is-stay .stay-only{display:flex}
 .idea-bf{margin:8px 0 0}
+.idea-pick{display:none!important;margin:8px 0 0}
+.idea-line.is-alt .idea-pick{display:flex!important}
+.idea-line.is-alt:not(.counted){opacity:.75}
+.idea-line.counted{border-color:var(--sea);box-shadow:inset 3px 0 0 var(--sea)}
 .form .only-info{display:none}
 .form[data-kind=info] .only-info{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .form[data-kind=info] .no-info{display:none!important}
@@ -1612,9 +1616,18 @@ function ideaLineTotal(idea, l) {
   const n = ideaNights(idea), d = n + 1, p = Math.max(1, +idea.persons || 1);
   return parseNum(l.amount) * ({total:1, person:p, night:n, personNight:p * n, day:d, personDay:p * d}[l.unit || 'total'] ?? 1);
 }
+const ALT_CATS = ['flights', 'stay'];   // several lines here are alternative offers, not things to add up
+const ideaLinePln = (idea, l) => { const r = rateOf(l.currency || 'PLN'); return r == null ? null : ideaLineTotal(idea, l) * r; };
+function ideaChosen(idea, cat) {
+  const ls = (idea.lines || []).filter(l => l.cat === cat && (parseNum(l.amount) || l.provider || l.link || l.time));
+  if (ls.length <= 1) return ls[0] || null;
+  return ls.find(l => l.pick) || [...ls].filter(l => parseNum(l.amount)).sort((a, b) => (ideaLinePln(idea, a) ?? 1e12) - (ideaLinePln(idea, b) ?? 1e12))[0] || ls[0];
+}
+const ideaOffers = (idea, cat) => (idea.lines || []).filter(l => l.cat === cat && (parseNum(l.amount) || l.provider || l.link || l.time)).length;
+const ideaCounted = idea => (idea.lines || []).filter(l => !ALT_CATS.includes(l.cat) || l === ideaChosen(idea, l.cat));
 function ideaCalc(idea) {
   let pln = 0, missing = false; const byCat = {};
-  for (const l of idea.lines || []) {
+  for (const l of ideaCounted(idea)) {
     const v = ideaLineTotal(idea, l); if (!v) continue;
     const r = rateOf(l.currency || 'PLN'); if (r == null) { missing = true; continue; }
     pln += v * r; byCat[l.cat] = (byCat[l.cat] || 0) + v * r;
@@ -1624,7 +1637,7 @@ function ideaCalc(idea) {
 }
 // time between landing at the destination and the return departure
 function ideaOnSite(i) {
-  const l = (i.lines || []).find(x => x.cat === 'flights' && (x.endTime || x.time) && (x.retTime));
+  const l = [ideaChosen(i, 'flights')].find(x => x && (x.endTime || x.time) && x.retTime);
   if (!l) return null;
   const arrD = l.endDate || l.date || i.start, depD = l.retDate || i.end;
   if (!arrD || !depD) return null;
@@ -1639,12 +1652,15 @@ function ideaTimes(i) {
   const leg = (d, a, b) => `${d ? esc(fmtDate(d, {weekday:'short', day:'numeric', month:'short'})) + ' ' : ''}${esc(a || '?')}${b ? ' → ' + esc(b) : ''}`;
   const fl = (i.lines || []).filter(l => l.cat === 'flights' && (l.time || l.endTime || l.retTime || l.retEndTime));
   const os = ideaOnSite(i);
-  const fl2 = (i.lines || []).filter(l => l.cat === 'flights' && (l.time || l.endTime || l.retTime || l.retEndTime || l.origin || l.dest));
-  return (fl2.length ? `<small class="idea-detail">${fl2.map(l => `${l.provider ? esc(l.provider) + ' ' : ''}${l.origin || l.dest ? `<b class="idea-route">${flightRoute(l.origin, l.dest)}</b>` : ''}${l.time || l.endTime ? `<br>tam ${leg(l.date || i.start, l.time, l.endTime)}` : ''}${l.retTime || l.retEndTime ? `<br>powrót ${leg(l.retDate || i.end, l.retTime, l.retEndTime)}` : ''}`).join('<br>')}</small>` : '') + (os ? `<small class="idea-onsite">⏱ na miejscu ${os.txt}</small>` : '');
+  const ch = ideaChosen(i, 'flights'), more = ideaOffers(i, 'flights') - 1;
+  const fl2 = ch && (ch.time || ch.endTime || ch.retTime || ch.retEndTime || ch.origin || ch.dest || more > 0) ? [ch] : [];
+  return (fl2.length ? `<small class="idea-detail">${fl2.map(l => `${l.provider || more > 0 ? esc(l.provider || l.label || '') + ' ' : ''}${l.origin || l.dest ? `<b class="idea-route">${flightRoute(l.origin, l.dest)}</b>` : ''}${l.time || l.endTime ? `<br>tam ${leg(l.date || i.start, l.time, l.endTime)}` : ''}${l.retTime || l.retEndTime ? `<br>powrót ${leg(l.retDate || i.end, l.retTime, l.retEndTime)}` : ''}${more > 0 ? `<br><i>+ ${more} ${plural(more, 'inna oferta', 'inne oferty', 'innych ofert')} lotu</i>` : ''}`).join('<br>')}</small>` : '') + (os ? `<small class="idea-onsite">⏱ na miejscu ${os.txt}</small>` : '');
 }
 function ideaStay(i) {
-  const st = (i.lines || []).filter(l => l.cat === 'stay' && (l.provider || l.breakfast));
-  return st.length ? `<small class="idea-detail">${st.map(l => `${esc(l.provider || '')}${l.breakfast ? `${l.provider ? ' · ' : ''}🥐 ze śniadaniem` : ''}`).join(', ')}</small>` : '';
+  const l = ideaChosen(i, 'stay'), more = ideaOffers(i, 'stay') - 1;
+  if (!l || !(l.provider || l.breakfast || more > 0)) return '';
+  const nm = l.provider || (more > 0 ? l.label : '');
+  return `<small class="idea-detail">${esc(nm || '')}${l.breakfast ? `${nm ? ' · ' : ''}🥐 ze śniadaniem` : ''}${more > 0 ? `<br><i>+ ${more} ${plural(more, 'inna oferta', 'inne oferty', 'innych ofert')} noclegu</i>` : ''}</small>`;
 }
 function ideaLinks(i) {
   const ls = (i.lines || []).filter(l => safeUrl(l.link));
@@ -1686,6 +1702,7 @@ const ideaRow = (l = {}) => { const fl = (l.cat || 'other') === 'flights', st = 
     <button type="button" class="btn small ghost idea-more-btn" data-act="idea-line-more" aria-expanded="${more}">${more ? 'Mniej' : 'Szczegóły'}</button>
     <button type="button" class="icon-btn" data-act="idea-line-del" aria-label="Usuń pozycję">✕</button>
   </div>
+  <label class="check idea-pick"><input type="radio" name="pick_${esc(l.cat || 'other')}" class="pick-radio"${l.pick ? ' checked' : ''}> <span>Wybierz tę ofertę</span></label>
   <label class="check stay-only idea-bf"><input type="checkbox" name="breakfast"${l.breakfast ? ' checked' : ''}> 🥐 Śniadanie w cenie</label>
   <div class="idea-more"${more ? '' : ' hidden'}>
     <label>Link do oferty<input name="link" type="url" value="${esc(l.link || '')}" placeholder="https://… (np. z Google Flights, Booking)"></label>
@@ -1722,6 +1739,7 @@ function ideaFromForm(f) {
   return {name:f.name.value.trim(), when:f.when.value.trim(), start:start && end ? start : '', end:start && end ? end : '', nights:Math.max(0, parseInt(f.nights.value) || 0), persons:Math.max(1, parseInt(f.persons.value) || 1), note:f.note.value,
     lines:$$('.idea-line', f).map(r => ({id:r.dataset.lid, cat:v(r, 'cat'), label:v(r, 'label'), amount:parseNum(v(r, 'amount')) || '', currency:v(r, 'currency'), unit:v(r, 'unit'),
       link:v(r, 'link'), provider:v(r, 'provider'), date:v(r, 'date'), time:v(r, 'time'), endDate:v(r, 'endDate'), endTime:v(r, 'endTime'), note:v(r, 'note'),
+      pick:r.querySelector('.pick-radio').checked,
       ...(v(r, 'cat') === 'stay' ? {breakfast:r.querySelector('[name=breakfast]').checked} : {}),
       ...(v(r, 'cat') === 'flights' ? {origin:v(r, 'origin'), dest:v(r, 'dest'), retDate:v(r, 'retDate'), retTime:v(r, 'retTime'), retEndDate:v(r, 'retEndDate'), retEndTime:v(r, 'retEndTime')} : {})}))};
 }
@@ -1729,21 +1747,28 @@ function ideaSum() {
   const f = $('#f-idea'); if (!f) return;
   const tmp = ideaFromForm(f), c = ideaCalc(tmp);
   if (tmp.start && tmp.end) { f.nights.value = ideaNights(tmp); f.nights.readOnly = true; f.querySelector('.nights-hint').textContent = 'policzone z dat'; } else { f.nights.readOnly = false; f.querySelector('.nights-hint').textContent = ''; }
-  $$('.idea-line', f).forEach(r => { const k = r.querySelector('[name=cat]').value, [lf, lt] = legLabels(k); r.querySelector('.lbl-from').textContent = lf; r.querySelector('.lbl-to').textContent = lt; r.classList.toggle('is-flight', k === 'flights'); r.classList.toggle('is-stay', k === 'stay'); });
+  $$('.idea-line', f).forEach(r => { const k = r.querySelector('[name=cat]').value, [lf, lt] = legLabels(k); r.querySelector('.lbl-from').textContent = lf; r.querySelector('.lbl-to').textContent = lt; r.classList.toggle('is-flight', k === 'flights'); r.classList.toggle('is-stay', k === 'stay'); r.querySelector('.pick-radio').name = 'pick_' + k; });
+  // offers in the same category (flights, stay) are alternatives: show the picker and mark what is counted
+  ALT_CATS.forEach(k => {
+    const rows = $$('.idea-line', f).filter(r => r.querySelector('[name=cat]').value === k), ch = ideaChosen(tmp, k);
+    rows.forEach((r, n) => { r.classList.toggle('is-alt', rows.length > 1); const counted = rows.length > 1 && ch === tmp.lines[$$('.idea-line', f).indexOf(r)]; r.classList.toggle('counted', counted); r.querySelector('.idea-pick span').textContent = counted ? (r.querySelector('.pick-radio').checked ? '✓ Wybrana oferta – liczę ją do sumy' : '✓ Liczę tę (najtańszą) – możesz wybrać inną') : 'Wybierz tę ofertę'; });
+  });
   const os = ideaOnSite(tmp); if (os) $('#idea-sum').dataset.onsite = os.txt; else delete $('#idea-sum').dataset.onsite;
   const need = [...new Set(tmp.lines.map(l => l.currency))].filter(cur => rateOf(cur) == null);
   if (need.length && navigator.onLine) Promise.all(need.map(cur => ensureRate(cur).catch(() => {}))).then(() => { if (need.some(cur => rateOf(cur) != null)) ideaSum(); });
+  const alts = ALT_CATS.filter(k => ideaOffers(tmp, k) > 1).map(k => `${catOf(k).ico} ${ideaOffers(tmp, k)} ${plural(ideaOffers(tmp, k), 'oferta', 'oferty', 'ofert')} – liczę ${tmp.lines.some(l => l.cat === k && l.pick) ? 'wybraną' : 'najtańszą'}`);
   const osTxt = $('#idea-sum').dataset.onsite;
-  $('#idea-sum').innerHTML = (osTxt ? `⏱ Na miejscu: <b>${osTxt}</b><br>` : '') + (c.pln ? `Razem <b>≈ ${fmt0(c.pln)}</b> · na osobę <b>${fmt0(c.perPerson)}</b> · ${fmt0(c.perPersonDay)} na osobę dziennie${c.missing ? ' (część pozycji bez kursu waluty)' : ''}` : 'Wpisz kwoty, a policzę koszt całego wyjazdu.');
+  $('#idea-sum').innerHTML = (alts.length ? `<span class="muted">${alts.join(' · ')}</span><br>` : '') + (osTxt ? `⏱ Na miejscu: <b>${osTxt}</b><br>` : '') + (c.pln ? `Razem <b>≈ ${fmt0(c.pln)}</b> · na osobę <b>${fmt0(c.perPerson)}</b> · ${fmt0(c.perPersonDay)} na osobę dziennie${c.missing ? ' (część pozycji bez kursu waluty)' : ''}` : 'Wpisz kwoty, a policzę koszt całego wyjazdu.');
 }
 function planFromIdea(idea) {
   const curs = {}; (idea.lines || []).forEach(l => { if (l.currency !== 'PLN') curs[l.currency] = (curs[l.currency] || 0) + 1; });
   const cur = Object.entries(curs).sort((a, b) => b[1] - a[1])[0]?.[0] || 'PLN';
   const t = touch({id:uid(), c:now(), name:idea.name, emoji:idea.emoji || '', destination:idea.name, start:idea.start || '', end:idea.end || '', currency:cur, persons:+idea.persons || 1, notes:idea.note || '',
-    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', breakfast:l.cat === 'stay' && !!l.breakfast, origin:l.origin || '', dest:l.dest || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
+    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, ...(ALT_CATS.includes(l.cat) && ideaOffers(idea, l.cat) > 1 ? {kind:'option', group:catOf(l.cat).name, chosen:l === ideaChosen(idea, l.cat), prices:[]} : {kind:'tobook'}), title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', breakfast:l.cat === 'stay' && !!l.breakfast, origin:l.origin || '', dest:l.dest || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
     people:[], days:[], checklist:[], settlements:[], todos:[]});
   DB.trips.push(t); idea.tripId = t.id; touch(idea); commit();
   location.hash = `#/t/${t.id}/koszty`;
+  if (t.items.some(isOpt)) { toast('Utworzono wyjazd. Kilka ofert lotów lub noclegów trafiło do „Opcji do porównania”, z zaznaczoną wybraną.'); return; }
   toast(idea.start ? 'Utworzono wyjazd z datami. Szacunki, linki i godziny są na liście „Do zarezerwowania”.' : 'Utworzono wyjazd. Szacunki są na liście „Do zarezerwowania”. Ustaw daty w „Edytuj wyjazd”.');
 }
 function myDocsPanel(inTrip = false) {
