@@ -13,7 +13,7 @@
 <meta name="author" content="Tomasz Krępa">
 <meta name="copyright" content="© 2026 Tomasz Krępa. Wszelkie prawa zastrzeżone.">
 <meta name="description" content="Organizer i kosztorys wyjazdów: koszty, rezerwacje, plan dni, mapa i dokumenty, z synchronizacją dla rodziny.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-82LQ/oblNk3FYrCk+GBuYO8BalWPnPQbdMMEj6Xo5N0=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RrxNiUeiIOPFsV8YjbakVPNx9XxeCIcaQckBCm6Eka4=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.nbp.pl https://api.frankfurter.app https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://api.open-meteo.com https://tile.openstreetmap.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zwiedzajka">
 <title>Zwiedzajka – planer i kosztorys wyjazdów</title>
@@ -478,6 +478,7 @@ legend{font-weight:700;font-size:.9rem;padding:0 6px}
 .idea-more{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .idea-more .full{grid-column:1/-1}
 .idea-detail{display:block;color:var(--muted);font-size:.76rem;line-height:1.35;margin-top:2px}
+.idea-route{color:var(--ink);font-weight:700}
 .idea-onsite{display:block;color:var(--sea-ink);font-weight:700;font-size:.8rem;margin-top:3px}
 .idea-line .ret-leg{display:none}
 .idea-line.is-flight .ret-leg{display:block}
@@ -830,6 +831,10 @@ const isOpt = it => it.kind === 'option';
 const isTB = it => it.kind === 'tobook';
 const isCost = it => !it.kind || it.kind === 'cost';
 const isInfo = it => it.kind === 'info';
+const AIRPORTS = ['Katowice (KTW)', 'Kraków (KRK)', 'Wrocław (WRO)', 'Warszawa Chopin (WAW)', 'Warszawa Modlin (WMI)', 'Gdańsk (GDN)', 'Poznań (POZ)', 'Łódź (LCJ)', 'Rzeszów (RZE)', 'Lublin (LUZ)', 'Szczecin (SZZ)', 'Bydgoszcz (BZG)', 'Olsztyn-Mazury (SZY)', 'Zielona Góra (IEG)', 'Radom (RDO)', 'Berlin (BER)', 'Ostrawa (OSR)', 'Praga (PRG)', 'Wiedeń (VIE)', 'Budapeszt (BUD)', 'Barcelona (BCN)', 'Girona (GRO)', 'Ateny (ATH)', 'Rzym Fiumicino (FCO)', 'Rzym Ciampino (CIA)', 'Mediolan Bergamo (BGY)', 'Paryż Beauvais (BVA)', 'Londyn Stansted (STN)', 'Londyn Luton (LTN)', 'Sztokholm Arlanda (ARN)', 'Lizbona (LIS)', 'Porto (OPO)', 'Malaga (AGP)', 'Alicante (ALC)', 'Palma de Mallorca (PMI)'];
+const airportList = () => `<datalist id="airports">${AIRPORTS.map(a => `<option value="${esc(a)}">`).join('')}</datalist>`;
+const shortPlace = p => (String(p || '').match(/\(([A-Z]{3})\)/) || [])[1] || String(p || '').trim();
+const flightRoute = (a, b) => a || b ? `${esc(shortPlace(a) || '?')} → ${esc(shortPlace(b) || '?')}` : '';
 const hasReturn = it => it.category === 'flights' && !!(it.retDate || it.retTime);
 // hours between landing and the return departure of a round-trip flight
 function flightOnSite(it, start = '', end = '') {
@@ -1630,7 +1635,8 @@ function ideaTimes(i) {
   const leg = (d, a, b) => `${d ? esc(fmtDate(d, {weekday:'short', day:'numeric', month:'short'})) + ' ' : ''}${esc(a || '?')}${b ? ' → ' + esc(b) : ''}`;
   const fl = (i.lines || []).filter(l => l.cat === 'flights' && (l.time || l.endTime || l.retTime || l.retEndTime));
   const os = ideaOnSite(i);
-  return (fl.length ? `<small class="idea-detail">${fl.map(l => `${l.provider ? esc(l.provider) + ': ' : ''}tam ${leg(l.date || i.start, l.time, l.endTime)}${l.retTime || l.retEndTime ? `<br>powrót ${leg(l.retDate || i.end, l.retTime, l.retEndTime)}` : ''}`).join('<br>')}</small>` : '') + (os ? `<small class="idea-onsite">⏱ na miejscu ${os.txt}</small>` : '');
+  const fl2 = (i.lines || []).filter(l => l.cat === 'flights' && (l.time || l.endTime || l.retTime || l.retEndTime || l.origin || l.dest));
+  return (fl2.length ? `<small class="idea-detail">${fl2.map(l => `${l.provider ? esc(l.provider) + ' ' : ''}${l.origin || l.dest ? `<b class="idea-route">${flightRoute(l.origin, l.dest)}</b>` : ''}${l.time || l.endTime ? `<br>tam ${leg(l.date || i.start, l.time, l.endTime)}` : ''}${l.retTime || l.retEndTime ? `<br>powrót ${leg(l.retDate || i.end, l.retTime, l.retEndTime)}` : ''}`).join('<br>')}</small>` : '') + (os ? `<small class="idea-onsite">⏱ na miejscu ${os.txt}</small>` : '');
 }
 function ideaStay(i) {
   const st = (i.lines || []).filter(l => l.cat === 'stay' && l.provider);
@@ -1679,6 +1685,8 @@ const ideaRow = (l = {}) => { const fl = (l.cat || 'other') === 'flights', [lf, 
   <div class="idea-more"${more ? '' : ' hidden'}>
     <label>Link do oferty<input name="link" type="url" value="${esc(l.link || '')}" placeholder="https://… (np. z Google Flights, Booking)"></label>
     <label>Linia / hotel / firma<input name="provider" value="${esc(l.provider || '')}" placeholder="np. Ryanair, Hotel Plaka"></label>
+    <label class="ret-leg">Skąd (lotnisko)<input name="origin" list="airports" value="${esc(l.origin || '')}" placeholder="np. Katowice (KTW)"></label>
+    <label class="ret-leg">Dokąd<input name="dest" list="airports" value="${esc(l.dest || '')}" placeholder="np. Ateny (ATH)"></label>
     <label><span class="lbl-from">${esc(lf)}</span><span class="grid-dt"><input type="date" name="date" value="${esc(l.date || '')}" aria-label="Data"><input type="time" name="time" value="${esc(l.time || '')}" aria-label="Godzina"></span></label>
     <label><span class="lbl-to">${esc(lt)}</span><span class="grid-dt"><input type="date" name="endDate" value="${esc(l.endDate || '')}" aria-label="Data"><input type="time" name="endTime" value="${esc(l.endTime || '')}" aria-label="Godzina"></span></label>
     <label class="ret-leg">Powrót – wylot<span class="grid-dt"><input type="date" name="retDate" value="${esc(l.retDate || '')}" aria-label="Data"><input type="time" name="retTime" value="${esc(l.retTime || '')}" aria-label="Godzina"></span></label>
@@ -1694,7 +1702,7 @@ function ideaDlg(idea) {
     <div class="grid2"><label>Dokąd<input name="name" value="${esc(i.name)}" placeholder="np. Ateny" required></label><label>Kiedy (opcjonalnie)<input name="when" value="${esc(i.when || '')}" placeholder="np. maj 2027"></label></div>
     <div class="grid2"><label>Od (opcjonalnie)<input name="start" type="date" value="${esc(i.start || '')}"></label><label>Do<input name="end" type="date" value="${esc(i.end || '')}"></label></div>
     <div class="grid2"><label>Liczba nocy<input name="nights" type="number" min="0" value="${esc(i.start && i.end ? ideaNights(i) : (i.nights ?? 4))}"${i.start && i.end ? ' readonly' : ''}><small class="muted nights-hint">${i.start && i.end ? 'policzone z dat' : ''}</small></label><label>Liczba osób<input name="persons" type="number" min="1" value="${esc(i.persons ?? 2)}"></label></div>
-    <fieldset><legend>Szacunkowe koszty</legend>
+    <fieldset><legend>Szacunkowe koszty</legend>${airportList()}
       <div id="idea-lines">${(i.lines || []).map(ideaRow).join('')}</div>
       <div class="actions"><button type="button" class="btn small" data-act="idea-line-add">+ Dodaj pozycję</button></div>
       <p class="idea-sum" id="idea-sum"></p>
@@ -1709,7 +1717,7 @@ function ideaFromForm(f) {
   return {name:f.name.value.trim(), when:f.when.value.trim(), start:start && end ? start : '', end:start && end ? end : '', nights:Math.max(0, parseInt(f.nights.value) || 0), persons:Math.max(1, parseInt(f.persons.value) || 1), note:f.note.value,
     lines:$$('.idea-line', f).map(r => ({id:r.dataset.lid, cat:v(r, 'cat'), label:v(r, 'label'), amount:parseNum(v(r, 'amount')) || '', currency:v(r, 'currency'), unit:v(r, 'unit'),
       link:v(r, 'link'), provider:v(r, 'provider'), date:v(r, 'date'), time:v(r, 'time'), endDate:v(r, 'endDate'), endTime:v(r, 'endTime'), note:v(r, 'note'),
-      ...(v(r, 'cat') === 'flights' ? {retDate:v(r, 'retDate'), retTime:v(r, 'retTime'), retEndDate:v(r, 'retEndDate'), retEndTime:v(r, 'retEndTime')} : {})}))};
+      ...(v(r, 'cat') === 'flights' ? {origin:v(r, 'origin'), dest:v(r, 'dest'), retDate:v(r, 'retDate'), retTime:v(r, 'retTime'), retEndDate:v(r, 'retEndDate'), retEndTime:v(r, 'retEndTime')} : {})}))};
 }
 function ideaSum() {
   const f = $('#f-idea'); if (!f) return;
@@ -1726,7 +1734,7 @@ function planFromIdea(idea) {
   const curs = {}; (idea.lines || []).forEach(l => { if (l.currency !== 'PLN') curs[l.currency] = (curs[l.currency] || 0) + 1; });
   const cur = Object.entries(curs).sort((a, b) => b[1] - a[1])[0]?.[0] || 'PLN';
   const t = touch({id:uid(), c:now(), name:idea.name, emoji:idea.emoji || '', destination:idea.name, start:idea.start || '', end:idea.end || '', currency:cur, persons:+idea.persons || 1, notes:idea.note || '',
-    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
+    items:(idea.lines || []).filter(l => parseNum(l.amount) || l.link || l.provider).map((l, k) => touch({id:uid(), c:now() + k, kind:'tobook', title:l.label || catOf(l.cat).name, category:l.cat, amount:Math.round(ideaLineTotal(idea, l) * 100) / 100, currency:l.currency || 'PLN', unit:'total', provider:l.provider || '', origin:l.origin || '', dest:l.dest || '', link:safeUrl(l.link) || '', date:l.date || (l.cat === 'flights' ? idea.start || '' : ''), time:l.time || '', endDate:l.endDate || '', endTime:l.endTime || '', ...(l.cat === 'flights' ? {retDate:l.retDate || (l.retTime ? idea.end || '' : ''), retTime:l.retTime || '', retEndDate:l.retEndDate || '', retEndTime:l.retEndTime || ''} : {}), note:[l.note, parseNum(l.amount) ? `Szacunek z porównania kierunków (${IDEA_UNITS.find(u => u[0] === l.unit)?.[1] || 'za całość'}: ${l.amount} ${l.currency}).` : ''].filter(Boolean).join(' '), bookBy:'', who:'', splitAmong:[], paidBy:''})),
     people:[], days:[], checklist:[], settlements:[], todos:[]});
   DB.trips.push(t); idea.tripId = t.id; touch(idea); commit();
   location.hash = `#/t/${t.id}/koszty`;
@@ -1897,7 +1905,7 @@ function tabToday(t) {
       : '<p class="muted">Na ten dzień nie ma noclegu z datami. Dodaj daty zameldowania i wymeldowania w rezerwacji noclegu.</p>'}
     </section>
     ${books.filter(b => b !== stay).length ? `<section class="card"><h3>Rezerwacje tego dnia</h3>${books.filter(b => b !== stay).map(b => { const c = catOf(b.category), ret = isRet(b), end = !ret && b.endDate === D && b.date !== D; return `<div style="padding:8px 0;border-top:1px solid var(--line)">
-      <b>${c.ico} ${esc(ret ? 'Powrót: ' : end ? c.to + ': ' : '')}${esc(b.title)}</b>${atTime(b) ? ` <span class="due soon">${esc(atTime(b))}</span>` : ''}
+      <b>${c.ico} ${esc(ret ? 'Powrót: ' : end ? c.to + ': ' : '')}${esc(b.title)}</b>${b.category === 'flights' && (b.origin || b.dest) ? ` <span class="muted">${ret ? flightRoute(b.dest, b.origin) : flightRoute(b.origin, b.dest)}</span>` : ''}${atTime(b) ? ` <span class="due soon">${esc(atTime(b))}</span>` : ''}
       ${b.bookingRef ? `<p style="margin:4px 0 0">Nr <span class="ref">${esc(b.bookingRef)}</span><button class="copy" data-act="copy" data-text="${esc(b.bookingRef)}">Kopiuj</button></p>` : ''}
       ${b.category === 'flights' && (b.bag || b.bagNote) ? `<p class="small-note" style="margin-top:4px">Bagaż: ${esc([BAGS[b.bag], b.bagNote].filter(Boolean).join(', '))}</p>` : ''}
       ${b.address ? `<p style="margin:4px 0 0">${esc(b.address)} <a class="maplink" href="${mapsUrl(b.address)}" target="_blank" rel="noopener">mapa</a></p>` : ''}
@@ -2344,6 +2352,7 @@ function tabInfo(t) {
     const rows = [];
     if (it.bookingRef) rows.push(['Nr rezerwacji', `<span class="ref">${esc(it.bookingRef)}</span><button class="copy" data-act="copy" data-text="${esc(it.bookingRef)}">Kopiuj</button>`]);
     const rt = hasReturn(it);
+    if (it.category === 'flights' && (it.origin || it.dest)) rows.push(['Trasa', flightRoute(it.origin, it.dest) + (rt ? ` i z powrotem` : '')]);
     if (it.date || it.time) rows.push([rt ? 'Tam – wylot' : c.from, esc(when(it.date, it.time))]);
     if (it.endDate || it.endTime) rows.push([rt ? 'Tam – przylot' : c.to, esc(when(it.endDate, it.endTime))]);
     if (rt) { rows.push(['Powrót – wylot', esc(when(it.retDate || t.end, it.retTime))]); if (it.retEndDate || it.retEndTime) rows.push(['Powrót – przylot', esc(when(it.retEndDate || it.retDate || t.end, it.retEndTime))]); const os = flightOnSite(it, t.start, t.end); if (os) rows.push(['Na miejscu', esc(os.txt)]); }
@@ -2845,6 +2854,11 @@ function itemForm(t, it, pre = {}) {
         <label><span class="lbl-from">${kind === 'tobook' ? 'Planowany dzień i godzina' : cat.from}</span><span class="grid-dt"><input type="date" name="date" value="${esc(src.date || '')}" aria-label="Data"><input type="time" name="time" value="${esc(src.time || '')}" aria-label="Godzina"></span></label>
         <label class="no-tb dt-end"><span class="lbl-to">${cat.to}</span><span class="grid-dt"><input type="date" name="endDate" value="${esc(src.endDate || '')}" aria-label="Data"><input type="time" name="endTime" value="${esc(src.endTime || '')}" aria-label="Godzina"></span></label>
       </div>
+      <div class="grid2 only-flights">
+        <label>Skąd (lotnisko)<input name="origin" list="airports" value="${esc(src.origin || '')}" placeholder="np. Katowice (KTW)"></label>
+        <label>Dokąd<input name="dest" list="airports" value="${esc(src.dest || '')}" placeholder="np. Barcelona (BCN)"></label>
+        ${airportList()}
+      </div>
       <div class="grid2 only-flights ret-box">
         <label>Powrót – wylot<span class="grid-dt"><input type="date" name="retDate" value="${esc(src.retDate || '')}" aria-label="Data powrotu"><input type="time" name="retTime" value="${esc(src.retTime || '')}" aria-label="Godzina wylotu powrotnego"></span></label>
         <label>Powrót – przylot<span class="grid-dt"><input type="date" name="retEndDate" value="${esc(src.retEndDate || '')}" aria-label="Data przylotu"><input type="time" name="retEndTime" value="${esc(src.retEndTime || '')}" aria-label="Godzina przylotu"></span></label>
@@ -2930,7 +2944,7 @@ function saveItem(f) {
     amount:parseNum(fd.get('amount')), currency:fd.get('currency'), unit:fd.get('unit'),
     link:fd.get('link').trim(), date:fd.get('date') || '', time:fd.get('time') || '', endDate:fd.get('endDate') || '', endTime:fd.get('endTime') || '',
     note:fd.get('note'),
-    ...(fd.get('category') === 'flights' ? {retDate:fd.get('retDate') || '', retTime:fd.get('retTime') || '', retEndDate:fd.get('retEndDate') || '', retEndTime:fd.get('retEndTime') || ''} : {retDate:'', retTime:'', retEndDate:'', retEndTime:''}),
+    ...(fd.get('category') === 'flights' ? {origin:(fd.get('origin') || '').trim(), dest:(fd.get('dest') || '').trim(), retDate:fd.get('retDate') || '', retTime:fd.get('retTime') || '', retEndDate:fd.get('retEndDate') || '', retEndTime:fd.get('retEndTime') || ''} : {origin:'', dest:'', retDate:'', retTime:'', retEndDate:'', retEndTime:''}),
     bag:fd.get('category') === 'flights' ? fd.get('bag') || '' : '', bagFee:fd.get('category') === 'flights' ? parseNum(fd.get('bagFee')) : 0, bagNote:fd.get('category') === 'flights' ? fd.get('bagNote').trim() : ''
   });
   if (kind === 'option') {
@@ -3200,10 +3214,15 @@ function parseBooking(text) {
   if (top === 0 && !ref && !money) return [];
   if (top === sFlight && (segs.length || airline)) {
     const list = segs.length ? segs : [{from:'', to:'', ...(near(/wylot|odlot|departure|depart|outbound/i) || {})}];
+    const endOf = g => g.date && g.endTime && g.time && g.endTime < g.time ? addDays(g.date, 1) : g.date;
+    if (list.length === 2 && list[0].from && list[0].from === list[1].to && list[0].to === list[1].from) {
+      const [a, r] = list;
+      return [{...base, category:'flights', title:`Lot ${a.from} ⇄ ${a.to}`, provider:airline, origin:a.from, dest:a.to, date:a.date || '', time:a.time || '', endDate:a.endTime ? endOf(a) : '', endTime:a.endTime || '', retDate:r.date || '', retTime:r.time || '', retEndDate:r.endTime ? endOf(r) : '', retEndTime:r.endTime || '', note:[a.no, r.no].filter(Boolean).length ? `Loty: ${[a.no, r.no].filter(Boolean).join(', ')}` : ''}];
+    }
     return list.map((g, i) => {
       let endDate = g.date;
       if (g.date && g.endTime && g.time && g.endTime < g.time) endDate = addDays(g.date, 1);
-      return {...base, category:'flights', title:(g.from ? `Lot ${g.from} → ${g.to}` : 'Lot') + (g.no ? ` (${g.no})` : ''), provider:airline, date:g.date || '', time:g.time || '', endDate:g.endTime ? endDate : '', endTime:g.endTime || '', amount:i === 0 ? base.amount : '', note:i > 0 && base.amount ? 'Kwota za całą rezerwację jest przy pierwszym locie.' : ''};
+      return {...base, category:'flights', title:(g.from ? `Lot ${g.from} → ${g.to}` : 'Lot') + (g.no ? ` (${g.no})` : ''), provider:airline, origin:g.from || '', dest:g.to || '', date:g.date || '', time:g.time || '', endDate:g.endTime ? endDate : '', endTime:g.endTime || '', amount:i === 0 ? base.amount : '', note:i > 0 && base.amount ? 'Kwota za całą rezerwację jest przy pierwszym locie.' : ''};
     });
   }
   if (top === sStay) {
@@ -4280,7 +4299,7 @@ function buildIcs(t) {
   for (const it of t.items || []) {
     if (!isCost(it)) continue;
     const c = catOf(it.category);
-    const desc = [it.provider, it.bookedVia ? 'Zarezerwowano przez: ' + it.bookedVia : '', it.bookingRef ? 'Nr rezerwacji: ' + it.bookingRef : '', it.address ? 'Adres: ' + it.address : '', it.link, it.note].filter(Boolean).join('\n');
+    const desc = [it.category === 'flights' && (it.origin || it.dest) ? `Trasa: ${it.origin || '?'} → ${it.dest || '?'}` : '', it.provider, it.bookedVia ? 'Zarezerwowano przez: ' + it.bookedVia : '', it.bookingRef ? 'Nr rezerwacji: ' + it.bookingRef : '', it.address ? 'Adres: ' + it.address : '', it.link, it.note].filter(Boolean).join('\n');
     const url = safeUrl(it.link);
     if (it.date) {
       const sameEvent = it.category !== 'stay' && (!it.endDate || it.endDate === it.date || it.category === 'flights' || it.category === 'transport');
@@ -4300,7 +4319,7 @@ function buildIcs(t) {
     if (hasReturn(it) && (it.retDate || t.end) && it.retTime) {
       const rd = it.retDate || t.end; let d2 = it.retEndDate || rd, t2 = it.retEndTime;
       if (!t2) [d2, t2] = addMinutes(rd, it.retTime, 60);
-      add(it.id + '-r', `${c.ico} Powrót: ${it.title}`, {d:rd, t:it.retTime, d2, t2, desc, url});
+      add(it.id + '-r', `${c.ico} Powrót: ${it.title}${it.dest || it.origin ? ` (${shortPlace(it.dest) || '?'} → ${shortPlace(it.origin) || '?'})` : ''}`, {d:rd, t:it.retTime, d2, t2, desc, url});
     }
     if (it.due && (it.status === 'todo' || it.status === 'deposit')) add(it.id + '-due', `💳 Zapłać: ${it.title} (${fmt(itemTotal(t, it) - paidOrig(t, it), it.currency || 'PLN')})`, {allDay:true, d:it.due, desc, url, alarm:true});
     if (it.freeCancel) add(it.id + '-cancel', `⏳ Ostatni dzień bezpłatnej anulacji: ${it.title}`, {allDay:true, d:it.freeCancel, desc, url, alarm:true});
@@ -4576,6 +4595,8 @@ document.addEventListener('click', async e => {
       set('provider', x.provider, 'obiekt'); set('bookedVia', x.bookedVia, 'gdzie zarezerwowano'); set('bookingRef', x.bookingRef, 'numer rezerwacji');
       set('date', x.date, 'daty'); set('time', x.time, 'godziny'); set('endDate', x.endDate, 'daty'); set('endTime', x.endTime, 'godziny');
       set('address', x.address, 'adres'); set('freeCancel', x.freeCancel, 'bezpłatna anulacja');
+      if (x.category === 'flights' && f.category.value !== 'flights') { f.category.value = 'flights'; updateItemForm(f); }
+      set('origin', x.origin, 'trasa'); set('dest', x.dest, 'trasa'); set('retDate', x.retDate, 'powrót'); set('retTime', x.retTime, 'powrót'); set('retEndDate', x.retEndDate, 'powrót'); set('retEndTime', x.retEndTime, 'powrót');
       if (x.amount) { set('amount', numStr(x.amount), 'kwota'); if (x.currency) set('currency', x.currency); }
       if (x.status) set('status', x.status, x.status === 'onsite' ? 'płatność na miejscu' : 'opłacone');
       else if (f.status.value === 'tobook') set('status', 'todo', 'status');
