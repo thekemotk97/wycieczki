@@ -5,7 +5,7 @@
 // Service worker: aplikacja otwiera się bez internetu.
 // Strona i pliki aplikacji: najpierw sieć (żeby szybko dostać nową wersję), przy braku sieci kopia z pamięci.
 // Czcionki i biblioteka do arkuszy: najpierw pamięć. Zapytania do GitHuba i kursów walut zawsze idą do sieci.
-const CACHE = 'zwiedzajka-v19';
+const CACHE = 'zwiedzajka-v24';
 const SHARE = 'wycieczki-share';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

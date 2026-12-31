@@ -47,7 +47,7 @@ Aplikacja bez budowania: wrzucasz pliki do repozytorium i działa na GitHub Page
 - **Offline**: przycisk „Przygotuj na offline” (dokumenty, kursy, mapy okolic miejsc, trasy piesze).
 - **Pogoda i zachód słońca** przy dniach planu i na ekranie „Dziś”, **drukowanie planu** (także zapis do PDF).
 - **Moje dokumenty**: dowody, paszporty, ubezpieczenia i inne dokumenty wspólne dla wszystkich wyjazdów, dostępne ze strony głównej i z zakładki Info. Zakładka Info grupuje rezerwacje (loty i transport, noclegi, atrakcje, dokumenty wyjazdu, inne) i pozwala ręcznie dodać wpis spoza kosztów, z wyborem kategorii i plikami.
-- **Porównanie kierunków** na stronie głównej: szacunkowe ceny lotów, noclegów i reszty dla kilku miejsc, ranking od najtańszego na osobę i „Zaplanuj” jednym kliknięciem.
+- **Porównanie kierunków** na stronie głównej: szacunkowe ceny lotów, noclegów i reszty dla kilku miejsc (z dokładnymi datami, godzinami lotów tam i z powrotem, czasem spędzonym na miejscu, linkami do ofert i nazwami hoteli), ranking od najtańszego na osobę i „Zaplanuj” jednym kliknięciem.
 - **Czytelność**: zwarte wiersze planu (szczegóły po dotknięciu), zwijane dni z paskiem dni, karta „Do ogarnięcia”, menu „⋯ Więcej” na rzadziej używane akcje, dolny pasek nawigacji na telefonie.
 - **Wyszukiwarka** w wyjeździe, **plan a rzeczywistość** w podsumowaniu, **udostępnianie rozliczenia**.
 
